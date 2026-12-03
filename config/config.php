@@ -53,3 +53,94 @@ function jsonResponse(array $data, int $statusCode = 200): never
   echo json_encode($data, JSON_ENCODE_FLAGS | JSON_THROW_ON_ERROR);
   exit;
 }
+
+/**
+ * Valida y retorna el método HTTP permitido para el endpoint.
+ *
+ * @param array<int, string> $allowedMethods
+ */
+function resolveApiMethod(array $allowedMethods = ['GET', 'POST']): string
+{
+  $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+
+  if ($method === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+  }
+
+  if (!in_array($method, $allowedMethods, true)) {
+    apiError('Método HTTP no permitido.', 405);
+  }
+
+  return $method;
+}
+
+/**
+ * Obtiene los datos enviados en el cuerpo de la petición (JSON o formulario).
+ *
+ * @return array<string, mixed>
+ */
+function getRequestData(): array
+{
+  $rawBody = file_get_contents('php://input');
+  if ($rawBody !== false && trim($rawBody) !== '') {
+    $decoded = json_decode($rawBody, true);
+    if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+      return $decoded;
+    }
+  }
+
+  return $_POST;
+}
+
+/**
+ * Emite una respuesta JSON exitosa y detiene la ejecución.
+ */
+function apiSuccess(mixed $data = null, string $message = 'Operación exitosa.', int $statusCode = 200): never
+{
+  http_response_code($statusCode);
+  header('Content-Type: application/json; charset=utf-8');
+  echo json_encode([
+    'ok' => true,
+    'mensaje' => $message,
+    'datos' => $data,
+  ], JSON_UNESCAPED_UNICODE);
+  exit;
+}
+
+/**
+ * Emite una respuesta JSON de error y detiene la ejecución.
+ */
+function apiError(string $message, int $statusCode = 400, mixed $details = null): never
+{
+  http_response_code($statusCode);
+  header('Content-Type: application/json; charset=utf-8');
+  $payload = [
+    'ok' => false,
+    'mensaje' => $message,
+  ];
+  if ($details !== null) {
+    $payload['detalles'] = $details;
+  }
+  echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+  exit;
+}
+
+/**
+ * Valida una fecha opcional en formato ISO (YYYY-MM-DD).
+ */
+function parseOptionalIsoDate(mixed $value, string $fieldName): ?string
+{
+  if ($value === null || trim((string) $value) === '') {
+    return null;
+  }
+
+  $dateStr = trim((string) $value);
+  $dt = DateTimeImmutable::createFromFormat('Y-m-d', $dateStr);
+
+  if ($dt === false || $dt->format('Y-m-d') !== $dateStr) {
+    throw new InvalidArgumentException("El campo '{$fieldName}' debe tener formato YYYY-MM-DD.");
+  }
+
+  return $dateStr;
+}
