@@ -27,7 +27,7 @@
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
         <nav class="menu">
-            <a href="index.php" class="menu-link active">
+            <a href="menu.php" class="menu-link active">
                 <i class="bi bi-grid-1x2-fill"></i>
                 <span>Dashboard</span>
             </a>
