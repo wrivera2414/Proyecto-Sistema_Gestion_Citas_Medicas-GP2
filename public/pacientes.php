@@ -1,3 +1,7 @@
+
+<?php
+$paginaActual = basename($_SERVER['PHP_SELF']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -14,6 +18,7 @@
 <div class="app-container">
 
     <aside class="sidebar">
+
         <div class="brand">
             <div class="brand-icon">
                 <i class="bi bi-heart-pulse-fill"></i>
@@ -26,37 +31,46 @@
 
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
-        <nav class="menu">
-            <a href="menu.php" class="menu-link">
-                <i class="bi bi-grid-1x2-fill"></i>
-                <span>Dashboard</span>
-            </a>
+        
+<nav class="menu">
 
-            <a href="pacientes.php" class="menu-link active">
-                <i class="bi bi-people"></i>
-                <span>Pacientes</span>
-            </a>
+    <a href="menu.php" class="menu-link">
+        <i class="bi bi-grid-1x2-fill"></i>
+        <span>Dashboard</span>
+    </a>
 
-            <a href="#" class="menu-link">
-                <i class="bi bi-person-badge"></i>
-                <span>Médicos</span>
-            </a>
+    <a href="pacientes.php" class="menu-link active">
+        <i class="bi bi-people"></i>
+        <span>Pacientes</span>
+    </a>
 
-            <a href="#" class="menu-link">
-                <i class="bi bi-calendar2-check"></i>
-                <span>Citas médicas</span>
-            </a>
+    <a href="medicos.php" class="menu-link">
+        <i class="bi bi-person-badge"></i>
+        <span>Médicos</span>
+    </a>
 
-            <a href="#" class="menu-link">
-                <i class="bi bi-clipboard2-pulse"></i>
-                <span>Consultas</span>
-            </a>
+    <a href="especialidades.php" class="menu-link">
+        <i class="bi bi-clipboard2-pulse"></i>
+        <span>Especialidades</span>
+    </a>
 
-            <a href="#" class="menu-link">
-                <i class="bi bi-receipt"></i>
-                <span>Facturación</span>
-            </a>
-        </nav>
+    <a href="consultas.php" class="menu-link">
+        <i class="bi bi-clipboard2-heart"></i>
+        <span>Consultas</span>
+    </a>
+
+    <a href="citas.php" class="menu-link">
+        <i class="bi bi-calendar2-check"></i>
+        <span>Citas médicas</span>
+    </a>
+
+    <a href="facturacion.php" class="menu-link">
+        <i class="bi bi-receipt"></i>
+        <span>Facturación</span>
+    </a>
+
+</nav>
+
 
         <div class="sidebar-footer">
             <div class="user-avatar">JF</div>
@@ -66,6 +80,7 @@
             </div>
             <i class="bi bi-three-dots"></i>
         </div>
+
     </aside>
 
     <main class="main-content">

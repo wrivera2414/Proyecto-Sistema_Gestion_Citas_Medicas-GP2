@@ -1,3 +1,7 @@
+
+<?php
+$paginaActual = basename($_SERVER['PHP_SELF']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -14,6 +18,7 @@
 <div class="app-container">
 
     <aside class="sidebar">
+
         <div class="brand">
             <div class="brand-icon">
                 <i class="bi bi-heart-pulse-fill"></i>
@@ -27,35 +32,49 @@
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
         <nav class="menu">
-            <a href="menu.php" class="menu-link active">
+
+            <a href="menu.php"
+               class="menu-link <?= $paginaActual === 'menu.php' ? 'active' : '' ?>">
                 <i class="bi bi-grid-1x2-fill"></i>
                 <span>Dashboard</span>
             </a>
 
-            <a href="pacientes.php" class="menu-link">
+            <a href="pacientes.php"
+               class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
                 <i class="bi bi-people"></i>
                 <span>Pacientes</span>
             </a>
 
-            <a href="#" class="menu-link">
+            <a href="medicos.php"
+               class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
                 <i class="bi bi-person-badge"></i>
                 <span>Médicos</span>
             </a>
 
-            <a href="#" class="menu-link">
-                <i class="bi bi-calendar2-check"></i>
-                <span>Citas médicas</span>
+            <a href="especialidades.php"
+               class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
+                <i class="bi bi-clipboard2-pulse"></i>
+                <span>Especialidades</span>
             </a>
 
-            <a href="#" class="menu-link">
-                <i class="bi bi-clipboard2-pulse"></i>
+            <a href="consultas.php"
+               class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
+                <i class="bi bi-clipboard2-heart"></i>
                 <span>Consultas</span>
             </a>
 
-            <a href="#" class="menu-link">
-                <i class="bi bi-receipt"></i>
-                <span>Facturación</span>
-            </a>
+           
+<a href="citas.php" class="menu-link">
+    <i class="bi bi-calendar2-check"></i>
+    <span>Citas médicas</span>
+</a>
+
+<a href="facturacion.php" class="menu-link">
+    <i class="bi bi-receipt"></i>
+    <span>Facturación</span>
+</a>
+
+
         </nav>
 
         <div class="sidebar-footer">
@@ -66,18 +85,21 @@
             </div>
             <i class="bi bi-three-dots"></i>
         </div>
+
     </aside>
 
     <main class="main-content">
 
         <header class="topbar">
+
             <div>
                 <h5>Panel de control</h5>
                 <p>Resumen general de la clínica</p>
             </div>
 
             <div class="topbar-actions">
-                <button class="icon-button" aria-label="Notificaciones">
+
+                <button class="icon-button" type="button" aria-label="Notificaciones">
                     <i class="bi bi-bell"></i>
                 </button>
 
@@ -88,10 +110,13 @@
                         <small>Administrador</small>
                     </div>
                 </div>
+
             </div>
+
         </header>
 
         <section class="welcome-section">
+
             <div>
                 <span class="welcome-tag">PANEL ADMINISTRATIVO</span>
                 <h2>Bienvenido a MediCitas</h2>
@@ -101,6 +126,7 @@
             <div class="welcome-icon">
                 <i class="bi bi-hospital"></i>
             </div>
+
         </section>
 
         <section class="stats-grid">
@@ -111,7 +137,7 @@
                 </div>
                 <span>Citas de hoy</span>
                 <h3>24</h3>
-                <small>Datos de demostración</small>
+                <small>Dato de demostración</small>
             </article>
 
             <article class="stat-card">
@@ -120,7 +146,7 @@
                 </div>
                 <span>Total pacientes</span>
                 <h3>186</h3>
-                <small>Datos de demostración</small>
+                <small>Dato de demostración</small>
             </article>
 
             <article class="stat-card">
@@ -129,7 +155,7 @@
                 </div>
                 <span>Médicos registrados</span>
                 <h3>12</h3>
-                <small>Datos de demostración</small>
+                <small>Dato de demostración</small>
             </article>
 
             <article class="stat-card">
@@ -138,7 +164,7 @@
                 </div>
                 <span>Ingresos del mes</span>
                 <h3>L. 32,500</h3>
-                <small>Datos de demostración</small>
+                <small>Dato de demostración</small>
             </article>
 
         </section>
@@ -151,14 +177,16 @@
                     <p>Agenda médica del día</p>
                 </div>
 
-                <button class="btn-primary-custom">
+                <button type="button" class="btn-primary-custom" disabled>
                     <i class="bi bi-plus-lg"></i>
                     Nueva cita
                 </button>
             </div>
 
             <div class="table-responsive">
+
                 <table class="table appointments-table">
+
                     <thead>
                         <tr>
                             <th>Paciente</th>
@@ -202,7 +230,9 @@
                             <td><span class="status pending">Pendiente</span></td>
                         </tr>
                     </tbody>
+
                 </table>
+
             </div>
 
             <p class="demo-notice">
@@ -217,8 +247,8 @@
         </footer>
 
     </main>
+
 </div>
 
-<script src="js/app.js"></script>
 </body>
 </html>
