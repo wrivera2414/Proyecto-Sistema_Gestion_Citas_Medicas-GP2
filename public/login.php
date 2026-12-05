@@ -7,9 +7,6 @@ $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($metodo === 'POST') {
     header('Content-Type: application/json; charset=UTF-8');
 
-    require_once __DIR__ . '/../controllers/authcontroller.php';
-
-    $auth = new AuthController();
     $datos = json_decode((string) file_get_contents('php://input'), true);
 
     if (!is_array($datos)) {
@@ -21,8 +18,20 @@ if ($metodo === 'POST') {
         exit;
     }
 
-    $resultado = $auth->login($datos);
-    echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
+    try {
+        require_once __DIR__ . '/../controllers/authcontroller.php';
+
+        $auth = new AuthController();
+        $resultado = $auth->login($datos);
+        echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
+    } catch (PDOException $e) {
+        error_log('Error al validar el inicio de sesión: ' . $e->getMessage());
+        http_response_code(500);
+        echo json_encode([
+            'error' => true,
+            'mensaje' => 'No fue posible validar las credenciales en este momento.',
+        ], JSON_UNESCAPED_UNICODE);
+    }
     exit;
 }
 
@@ -630,7 +639,7 @@ formulario.addEventListener("submit", async function(evento) {
     mensajeError.classList.add("d-none");
 
     const nombreUsuario = usuario.value.trim();
-    const clave = contrasena.value.trim();
+    const clave = contrasena.value;
 
     if (!nombreUsuario || !clave) {
         mostrarError("Completa correctamente tus datos de acceso.");

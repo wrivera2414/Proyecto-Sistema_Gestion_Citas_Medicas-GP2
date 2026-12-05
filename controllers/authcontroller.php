@@ -1,7 +1,7 @@
 
 <?php
 
-require_once __DIR__ . '/../database/database.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../models/usuario.php';
 
 class AuthController {
@@ -9,11 +9,7 @@ class AuthController {
     private $usuario;
 
     public function __construct() {
-
-        $database = new Database();
-        $conn = $database->conectar();
-
-        $this->usuario = new Usuario($conn);
+        $this->usuario = new Usuario(Database::getConnection());
     }
 
     // Iniciar sesión
@@ -22,30 +18,35 @@ class AuthController {
         $correo = $datos['correo'] ?? '';
         $contrasena = $datos['contrasena'] ?? '';
 
-        if (empty($correo) || empty($contrasena)) {
+        if (!is_string($correo) || !is_string($contrasena) || trim($correo) === '' || $contrasena === '') {
             return [
                 "error" => true,
                 "mensaje" => "Correo y contraseña son obligatorios"
             ];
         }
 
+       $correo = trim($correo);
         $usuario = $this->usuario->buscarPorCorreo($correo);
 
-        if (!$usuario || !password_verify($contrasena, $usuario['contrasena'])) {
+        if (!is_array($usuario)) {
             return [
                 "error" => true,
                 "mensaje" => "Credenciales incorrectas"
             ];
         }
 
-        if ($usuario['activo'] != 1) {
+        $hashGuardado = (string) ($usuario['contrasena'] ?? $usuario['password'] ?? '');
+
+        if ($hashGuardado === '' || !password_verify($contrasena, $hashGuardado)) {
             return [
                 "error" => true,
-                "mensaje" => "Usuario inactivo"
+                "mensaje" => "Credenciales incorrectas"
             ];
         }
 
-        session_start();
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
 
         session_regenerate_id(true);
 
@@ -103,8 +104,7 @@ class AuthController {
     // Consultar roles disponibles
 public function obtenerRoles() {
 
-    $database = new Database();
-    $conn = $database->conectar();
+    $conn = Database::getConnection();
 
     $sql = "SELECT id, nombre FROM roles ORDER BY id ASC";
 

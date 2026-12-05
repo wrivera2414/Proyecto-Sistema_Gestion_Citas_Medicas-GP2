@@ -1,7 +1,4 @@
-
-<?php
-$paginaActual = basename($_SERVER['PHP_SELF']);
-?>
+<?php require_once dirname(__DIR__) . '/views/sesion.php'; ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -63,27 +60,51 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                 <span>Consultas</span>
             </a>
 
-           
-<a href="citas.php" class="menu-link">
-    <i class="bi bi-calendar2-check"></i>
-    <span>Citas médicas</span>
-</a>
+            <a href="citas.php"
+               class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
+                <i class="bi bi-calendar2-check"></i>
+                <span>Citas médicas</span>
+            </a>
 
-<a href="facturacion.php" class="menu-link">
-    <i class="bi bi-receipt"></i>
-    <span>Facturación</span>
-</a>
-
+            <a href="facturacion.php"
+               class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
+                <i class="bi bi-receipt"></i>
+                <span>Facturación</span>
+            </a>
 
         </nav>
 
-        <div class="sidebar-footer">
-            <div class="user-avatar">JF</div>
-            <div>
-                <strong>Administrador</strong>
-                <small>Panel de gestión</small>
+        <div class="dropup mt-auto">
+            <div class="sidebar-footer"
+                 role="button"
+                 data-bs-toggle="dropdown"
+                 aria-expanded="false"
+                 style="cursor: pointer;">
+                <div class="user-avatar"><?= htmlspecialchars($iniciales, ENT_QUOTES, 'UTF-8') ?></div>
+                <div>
+                    <strong><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></strong>
+                    <small><?= htmlspecialchars($rolUsuario, ENT_QUOTES, 'UTF-8') ?></small>
+                </div>
+                <i class="bi bi-three-dots"></i>
             </div>
-            <i class="bi bi-three-dots"></i>
+
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm w-100 mb-2">
+                <?php if ($correoUsuario !== ''): ?>
+                    <li>
+                        <span class="dropdown-item-text small text-secondary">
+                            <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
+                        </span>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                <?php endif; ?>
+                <li>
+                    <button type="button"
+                            class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
+                        <i class="bi bi-box-arrow-right"></i>
+                        Cerrar sesión
+                    </button>
+                </li>
+            </ul>
         </div>
 
     </aside>
@@ -103,12 +124,36 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <i class="bi bi-bell"></i>
                 </button>
 
-                <div class="profile">
-                    <div class="profile-avatar">JF</div>
-                    <div>
-                        <strong>Juan Francisco</strong>
-                        <small>Administrador</small>
+                <div class="dropdown">
+                    <div class="profile"
+                         role="button"
+                         data-bs-toggle="dropdown"
+                         aria-expanded="false"
+                         style="cursor: pointer;">
+                        <div class="profile-avatar"><?= htmlspecialchars($iniciales, ENT_QUOTES, 'UTF-8') ?></div>
+                        <div>
+                            <strong><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></strong>
+                            <small><?= htmlspecialchars($rolUsuario, ENT_QUOTES, 'UTF-8') ?></small>
+                        </div>
                     </div>
+
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
+                        <?php if ($correoUsuario !== ''): ?>
+                            <li>
+                                <span class="dropdown-item-text small text-secondary">
+                                    <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                        <?php endif; ?>
+                        <li>
+                            <button type="button"
+                                    class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
+                                <i class="bi bi-box-arrow-right"></i>
+                                Cerrar sesión
+                            </button>
+                        </li>
+                    </ul>
                 </div>
 
             </div>
@@ -118,8 +163,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
         <section class="welcome-section">
 
             <div>
-                <span class="welcome-tag">PANEL ADMINISTRATIVO</span>
-                <h2>Bienvenido a MediCitas</h2>
+                <span class="welcome-tag">PANEL · <?= htmlspecialchars($rolMayuscula, ENT_QUOTES, 'UTF-8') ?></span>
+                <h2>Bienvenido, <?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></h2>
                 <p>Administra las operaciones de tu clínica desde un solo lugar.</p>
             </div>
 
@@ -250,5 +295,33 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const botonesLogout = document.querySelectorAll('.btn-cerrar-sesion');
+    const urlLogout = '../public/logout.php'; // Cambia esta ruta si tu archivo logout está en otra carpeta
+    const urlLogin  = 'login.php';       // Cambia este nombre si tu pantalla de login se llama distinto (ej. index.php)
+
+    botonesLogout.forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+                const resp = await fetch(urlLogout, { method: 'POST' });
+                const data = await resp.json().catch(() => ({}));
+
+                if (resp.ok && !data.error) {
+                    window.location.href = urlLogin;
+                } else {
+                    alert(data.mensaje || 'No se pudo cerrar la sesión.');
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                alert('Error de conexión al intentar cerrar sesión.');
+                btn.disabled = false;
+            }
+        });
+    });
+});
+</script>
 </body>
 </html>

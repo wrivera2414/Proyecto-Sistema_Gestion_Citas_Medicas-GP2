@@ -1,25 +1,41 @@
-
 <?php
 
-require_once __DIR__ . '/../database/database.php';
+declare(strict_types=1);
 
-$database = new Database();
-$conn = $database->conectar();
+require_once __DIR__ . '/../config/database.php';
 
-$correo = "admin@clinica.com";
-$clave = "Admin123";
+try {
+    $conn = Database::getConnection();
 
-$hash = password_hash($clave, PASSWORD_DEFAULT);
+    // Asegura que exista el rol Administrador (id_rol = 1)
+    $conn->exec(
+        "INSERT IGNORE INTO roles (id_rol, nombre, descripcion)
+         VALUES (1, 'Administrador', 'Control total del sistema')"
+    );
 
-$sql = "UPDATE usuarios
-        SET contrasena = :contrasena
-        WHERE correo = :correo";
+    $nombre = 'Administrador';
+    $correo = 'wrrivera@uth.hn';
+    $clave  = 'Admin123';
+    $hash   = password_hash($clave, PASSWORD_DEFAULT);
 
-$stmt = $conn->prepare($sql);
+    $sql = "INSERT INTO usuarios (id_rol, nombre, correo, password, estado)
+            VALUES (1, :nombre, :correo, :password, 'activo')
+            ON DUPLICATE KEY UPDATE
+                password = :password_update,
+                estado = 'activo'";
 
-$stmt->execute([
-    ':contrasena' => $hash,
-    ':correo' => $correo
-]);
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([
+        ':nombre'          => $nombre,
+        ':correo'          => $correo,
+        ':password'        => $hash,
+        ':password_update' => $hash,
+    ]);
 
-echo "Contraseña actualizada correctamente";
+    echo "Usuario listo para iniciar sesión.<br>";
+    echo "Correo: <strong>{$correo}</strong><br>";
+    echo "Contraseña: <strong>{$clave}</strong>";
+} catch (PDOException $e) {
+    http_response_code(500);
+    echo "Error al crear/actualizar el usuario: " . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+}

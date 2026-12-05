@@ -1,6 +1,38 @@
-
 <?php
-$paginaActual = basename($_SERVER['PHP_SELF']);
+require_once dirname(__DIR__) . '/views/sesion.php';
+require_once dirname(__DIR__) . '/models/PacienteModel.php';
+
+$pacientes = [];
+$errorDb = null;
+
+try {
+    $pacienteModel = new PacienteModel();
+    $pacientes = $pacienteModel->obtenerTodos();
+} catch (Throwable $e) {
+    $errorDb = $e->getMessage();
+}
+
+function normalizarSexo(?string $sexo): array
+{
+    $valor = strtolower(trim((string) $sexo));
+
+    return match ($valor) {
+        'm', 'masculino' => ['clave' => 'masculino', 'texto' => 'Masculino'],
+        'f', 'femenino'  => ['clave' => 'femenino',  'texto' => 'Femenino'],
+        'o', 'otro'      => ['clave' => 'otro',      'texto' => 'Otro'],
+        default          => ['clave' => $valor,      'texto' => $valor !== '' ? ucfirst($valor) : 'No especificado'],
+    };
+}
+
+function formatearFecha(?string $fecha): string
+{
+    if ($fecha === null || trim($fecha) === '' || $fecha === '0000-00-00') {
+        return '-';
+    }
+
+    $timestamp = strtotime($fecha);
+    return $timestamp ? date('d/m/Y', $timestamp) : $fecha;
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -31,54 +63,83 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
-        
-<nav class="menu">
+        <nav class="menu">
 
-    <a href="menu.php" class="menu-link">
-        <i class="bi bi-grid-1x2-fill"></i>
-        <span>Dashboard</span>
-    </a>
+            <a href="menu.php"
+               class="menu-link <?= $paginaActual === 'menu.php' ? 'active' : '' ?>">
+                <i class="bi bi-grid-1x2-fill"></i>
+                <span>Dashboard</span>
+            </a>
 
-    <a href="pacientes.php" class="menu-link active">
-        <i class="bi bi-people"></i>
-        <span>Pacientes</span>
-    </a>
+            <a href="pacientes.php"
+               class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
+                <i class="bi bi-people"></i>
+                <span>Pacientes</span>
+            </a>
 
-    <a href="medicos.php" class="menu-link">
-        <i class="bi bi-person-badge"></i>
-        <span>Médicos</span>
-    </a>
+            <a href="medicos.php"
+               class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
+                <i class="bi bi-person-badge"></i>
+                <span>Médicos</span>
+            </a>
 
-    <a href="especialidades.php" class="menu-link">
-        <i class="bi bi-clipboard2-pulse"></i>
-        <span>Especialidades</span>
-    </a>
+            <a href="especialidades.php"
+               class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
+                <i class="bi bi-clipboard2-pulse"></i>
+                <span>Especialidades</span>
+            </a>
 
-    <a href="consultas.php" class="menu-link">
-        <i class="bi bi-clipboard2-heart"></i>
-        <span>Consultas</span>
-    </a>
+            <a href="consultas.php"
+               class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
+                <i class="bi bi-clipboard2-heart"></i>
+                <span>Consultas</span>
+            </a>
 
-    <a href="citas.php" class="menu-link">
-        <i class="bi bi-calendar2-check"></i>
-        <span>Citas médicas</span>
-    </a>
+            <a href="citas.php"
+               class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
+                <i class="bi bi-calendar2-check"></i>
+                <span>Citas médicas</span>
+            </a>
 
-    <a href="facturacion.php" class="menu-link">
-        <i class="bi bi-receipt"></i>
-        <span>Facturación</span>
-    </a>
+            <a href="facturacion.php"
+               class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
+                <i class="bi bi-receipt"></i>
+                <span>Facturación</span>
+            </a>
 
-</nav>
+        </nav>
 
-
-        <div class="sidebar-footer">
-            <div class="user-avatar">JF</div>
-            <div>
-                <strong>Administrador</strong>
-                <small>Panel de gestión</small>
+        <div class="dropup mt-auto">
+            <div class="sidebar-footer"
+                 role="button"
+                 data-bs-toggle="dropdown"
+                 aria-expanded="false"
+                 style="cursor: pointer;">
+                <div class="user-avatar"><?= htmlspecialchars($iniciales, ENT_QUOTES, 'UTF-8') ?></div>
+                <div>
+                    <strong><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></strong>
+                    <small><?= htmlspecialchars($rolUsuario, ENT_QUOTES, 'UTF-8') ?></small>
+                </div>
+                <i class="bi bi-three-dots"></i>
             </div>
-            <i class="bi bi-three-dots"></i>
+
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm w-100 mb-2">
+                <?php if ($correoUsuario !== ''): ?>
+                    <li>
+                        <span class="dropdown-item-text small text-secondary">
+                            <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
+                        </span>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                <?php endif; ?>
+                <li>
+                    <button type="button"
+                            class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
+                        <i class="bi bi-box-arrow-right"></i>
+                        Cerrar sesión
+                    </button>
+                </li>
+            </ul>
         </div>
 
     </aside>
@@ -92,16 +153,40 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
             </div>
 
             <div class="topbar-actions">
-                <button class="icon-button" aria-label="Notificaciones">
+                <button class="icon-button" type="button" aria-label="Notificaciones">
                     <i class="bi bi-bell"></i>
                 </button>
 
-                <div class="profile">
-                    <div class="profile-avatar">JF</div>
-                    <div>
-                        <strong>Juan Francisco</strong>
-                        <small>Administrador</small>
+                <div class="dropdown">
+                    <div class="profile"
+                         role="button"
+                         data-bs-toggle="dropdown"
+                         aria-expanded="false"
+                         style="cursor: pointer;">
+                        <div class="profile-avatar"><?= htmlspecialchars($iniciales, ENT_QUOTES, 'UTF-8') ?></div>
+                        <div>
+                            <strong><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></strong>
+                            <small><?= htmlspecialchars($rolUsuario, ENT_QUOTES, 'UTF-8') ?></small>
+                        </div>
                     </div>
+
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
+                        <?php if ($correoUsuario !== ''): ?>
+                            <li>
+                                <span class="dropdown-item-text small text-secondary">
+                                    <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                        <?php endif; ?>
+                        <li>
+                            <button type="button"
+                                    class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
+                                <i class="bi bi-box-arrow-right"></i>
+                                Cerrar sesión
+                            </button>
+                        </li>
+                    </ul>
                 </div>
             </div>
         </header>
@@ -111,7 +196,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
             <div class="section-heading">
                 <div>
                     <h5>Directorio de pacientes</h5>
-                    <p>Consulta y administra los registros de pacientes</p>
+                    <p>Consulta y administra los registros de pacientes (<?= count($pacientes) ?> registrados)</p>
                 </div>
 
                 <button class="btn-primary-custom"
@@ -121,6 +206,13 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     Nuevo paciente
                 </button>
             </div>
+
+            <?php if ($errorDb !== null): ?>
+                <div class="alert alert-danger" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    Error al cargar los pacientes: <?= htmlspecialchars($errorDb, ENT_QUOTES, 'UTF-8') ?>
+                </div>
+            <?php endif; ?>
 
             <div class="row g-3 mb-4">
                 <div class="col-md-7">
@@ -169,20 +261,69 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     </thead>
 
                     <tbody id="tablaPacientes">
-                        <tr>
-                            <td colspan="6" class="text-center py-5 text-secondary">
-                                <i class="bi bi-people fs-2 d-block mb-2"></i>
-                                Todavía no hay pacientes cargados.
-                            </td>
-                        </tr>
+                        <?php if (empty($pacientes)): ?>
+                            <tr>
+                                <td colspan="6" class="text-center py-5 text-secondary">
+                                    <i class="bi bi-people fs-2 d-block mb-2"></i>
+                                    Todavía no hay pacientes registrados.
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($pacientes as $p): ?>
+                                <?php
+                                $nombreCompleto = trim(($p['nombres'] ?? '') . ' ' . ($p['apellidos'] ?? ''));
+                                $identidad      = trim((string) ($p['identidad'] ?? ''));
+                                $telefono       = trim((string) ($p['telefono'] ?? ''));
+                                $direccion      = trim((string) ($p['direccion'] ?? ''));
+                                $sexoInfo       = normalizarSexo($p['sexo'] ?? null);
+                                $fechaNac       = formatearFecha($p['fecha_nacimiento'] ?? null);
+                                ?>
+                                <tr class="fila-paciente"
+                                    data-busqueda="<?= htmlspecialchars(strtolower($nombreCompleto . ' ' . $identidad), ENT_QUOTES, 'UTF-8') ?>"
+                                    data-sexo="<?= htmlspecialchars($sexoInfo['clave'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <td>
+                                        <strong><?= htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') ?></strong>
+                                        <?php if ($direccion !== ''): ?>
+                                            <small class="d-block text-secondary">
+                                                <?= htmlspecialchars($direccion, ENT_QUOTES, 'UTF-8') ?>
+                                            </small>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= $identidad !== '' ? htmlspecialchars($identidad, ENT_QUOTES, 'UTF-8') : '-' ?></td>
+                                    <td><?= $telefono !== '' ? htmlspecialchars($telefono, ENT_QUOTES, 'UTF-8') : '-' ?></td>
+                                    <td><?= htmlspecialchars($fechaNac, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">
+                                            <?= htmlspecialchars($sexoInfo['texto'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary me-1 btn-editar"
+                                                data-id="<?= (int) $p['id_paciente'] ?>"
+                                                title="Editar">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger btn-eliminar"
+                                                data-id="<?= (int) $p['id_paciente'] ?>"
+                                                title="Eliminar">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+
+                            <tr id="sinResultados" class="d-none">
+                                <td colspan="6" class="text-center py-4 text-secondary">
+                                    <i class="bi bi-search fs-4 d-block mb-2"></i>
+                                    No se encontraron pacientes que coincidan con la búsqueda.
+                                </td>
+                            </tr>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             </div>
-
-            <p class="demo-notice">
-                <i class="bi bi-info-circle"></i>
-                Los registros se mostrarán aquí cuando conectemos el módulo con la base de datos.
-            </p>
 
         </section>
 
@@ -306,6 +447,60 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const inputBuscar = document.getElementById('buscarPaciente');
+    const selectSexo = document.getElementById('filtroSexo');
+    const filas = document.querySelectorAll('#tablaPacientes tr.fila-paciente');
+    const filaSinResultados = document.getElementById('sinResultados');
+
+    function filtrarTabla() {
+        const texto = (inputBuscar?.value || '').trim().toLowerCase();
+        const sexo = (selectSexo?.value || '').trim().toLowerCase();
+        let visibles = 0;
+
+        filas.forEach((fila) => {
+            const coincideTexto = texto === '' || (fila.dataset.busqueda || '').includes(texto);
+            const coincideSexo = sexo === '' || (fila.dataset.sexo || '') === sexo;
+            const mostrar = coincideTexto && coincideSexo;
+
+            fila.classList.toggle('d-none', !mostrar);
+            if (mostrar) visibles++;
+        });
+
+        if (filaSinResultados) {
+            filaSinResultados.classList.toggle('d-none', visibles > 0);
+        }
+    }
+
+    inputBuscar?.addEventListener('input', filtrarTabla);
+    selectSexo?.addEventListener('change', filtrarTabla);
+
+    const botonesLogout = document.querySelectorAll('.btn-cerrar-sesion');
+    const urlLogout = 'logout.php'; // Cambia esta ruta si tu endpoint de logout está en otra carpeta (ej. '../api/logout.php')
+    const urlLogin  = 'login.php';  // Cambia al nombre de tu login si es distinto (ej. 'index.php')
+
+    botonesLogout.forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+                const resp = await fetch(urlLogout, { method: 'POST' });
+                const data = await resp.json().catch(() => ({}));
+
+                if (resp.ok && !data.error) {
+                    window.location.href = urlLogin;
+                } else {
+                    alert(data.mensaje || 'No se pudo cerrar la sesión.');
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                alert('Error de conexión al intentar cerrar sesión.');
+                btn.disabled = false;
+            }
+        });
+    });
+});
+</script>
 
 </body>
 </html>
