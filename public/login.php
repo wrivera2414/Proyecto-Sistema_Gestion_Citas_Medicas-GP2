@@ -1,6 +1,42 @@
-
 <?php
-$mensaje = "";
+
+declare(strict_types=1);
+
+$metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if ($metodo === 'POST') {
+    header('Content-Type: application/json; charset=UTF-8');
+
+    require_once __DIR__ . '/../controllers/authcontroller.php';
+
+    $auth = new AuthController();
+    $datos = json_decode((string) file_get_contents('php://input'), true);
+
+    if (!is_array($datos)) {
+        http_response_code(400);
+        echo json_encode([
+            'error' => true,
+            'mensaje' => 'JSON inválido',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $resultado = $auth->login($datos);
+    echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($metodo !== 'GET') {
+    header('Content-Type: application/json; charset=UTF-8');
+    http_response_code(405);
+    echo json_encode([
+        'error' => true,
+        'mensaje' => 'Método no permitido. Utilice GET o POST',
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$mensaje = '';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -433,7 +469,7 @@ $mensaje = "";
 
         <div id="mensajeError" class="alert alert-danger d-none" role="alert">
             <i class="bi bi-exclamation-circle me-2"></i>
-            Completa correctamente tus datos de acceso.
+            <span id="textoError">Completa correctamente tus datos de acceso.</span>
         </div>
 
         <form id="formLogin">
@@ -441,7 +477,7 @@ $mensaje = "";
             <div class="mb-4">
 
                 <label for="usuario" class="form-label">
-                    Usuario
+                    Correo electrónico
                 </label>
 
                 <div class="input-group">
@@ -450,10 +486,11 @@ $mensaje = "";
                     </span>
 
                     <input
-                        type="text"
+                        type="email"
                         id="usuario"
+                        name="correo"
                         class="form-control"
-                        placeholder="Ingresa tu usuario"
+                        placeholder="Ingresa tu correo"
                         autocomplete="username"
                         required>
                 </div>
@@ -576,20 +613,28 @@ if (usuarioGuardado) {
     recordar.checked = true;
 }
 
-// Inicio de sesión provisional de demostración
+const textoError = document.getElementById("textoError");
 
-formulario.addEventListener("submit", function(evento) {
+function mostrarError(texto) {
+    if (textoError) {
+        textoError.textContent = texto;
+    }
+    mensajeError.classList.remove("d-none");
+}
+
+// Inicio de sesión conectado al endpoint AuthController (POST JSON)
+
+formulario.addEventListener("submit", async function(evento) {
 
     evento.preventDefault();
+    mensajeError.classList.add("d-none");
 
     const nombreUsuario = usuario.value.trim();
     const clave = contrasena.value.trim();
 
     if (!nombreUsuario || !clave) {
-
-        mensajeError.classList.remove("d-none");
+        mostrarError("Completa correctamente tus datos de acceso.");
         return;
-
     }
 
     if (recordar.checked) {
@@ -598,8 +643,30 @@ formulario.addEventListener("submit", function(evento) {
         localStorage.removeItem("medicitas_usuario");
     }
 
-    // Acceso provisional mientras se integra PHP y MySQL.
-    window.location.href = "menu.php";
+    try {
+        const respuesta = await fetch("login.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({
+                correo: nombreUsuario,
+                contrasena: clave
+            })
+        });
+
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || resultado.error) {
+            mostrarError(resultado.mensaje || "No se pudo iniciar sesión.");
+            return;
+        }
+
+        window.location.href = "menu.php";
+    } catch (error) {
+        mostrarError("Error de conexión con el servidor.");
+    }
 
 });
 
