@@ -193,6 +193,8 @@ function formatearFecha(?string $fecha): string
 
         <section class="appointments-section">
 
+            <div id="notificacionesPacientes" class="mb-3" aria-live="polite"></div>
+
             <div class="section-heading">
                 <div>
                     <h5>Directorio de pacientes</h5>
@@ -229,7 +231,7 @@ function formatearFecha(?string $fecha): string
                             type="search"
                             id="buscarPaciente"
                             class="form-control"
-                            placeholder="Buscar por nombre o identidad">
+                            placeholder="Identidad o Nombre del paciente">
                     </div>
                 </div>
 
@@ -278,40 +280,49 @@ function formatearFecha(?string $fecha): string
                                 $sexoInfo       = normalizarSexo($p['sexo'] ?? null);
                                 $fechaNac       = formatearFecha($p['fecha_nacimiento'] ?? null);
                                 ?>
+
                                 <tr class="fila-paciente"
-                                    data-busqueda="<?= htmlspecialchars(strtolower($nombreCompleto . ' ' . $identidad), ENT_QUOTES, 'UTF-8') ?>"
-                                    data-sexo="<?= htmlspecialchars($sexoInfo['clave'], ENT_QUOTES, 'UTF-8') ?>">
-                                    <td>
-                                        <strong><?= htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') ?></strong>
-                                        <?php if ($direccion !== ''): ?>
-                                            <small class="d-block text-secondary">
-                                                <?= htmlspecialchars($direccion, ENT_QUOTES, 'UTF-8') ?>
-                                            </small>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><?= $identidad !== '' ? htmlspecialchars($identidad, ENT_QUOTES, 'UTF-8') : '-' ?></td>
-                                    <td><?= $telefono !== '' ? htmlspecialchars($telefono, ENT_QUOTES, 'UTF-8') : '-' ?></td>
-                                    <td><?= htmlspecialchars($fechaNac, ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td>
-                                        <span class="badge bg-light text-dark border">
-                                            <?= htmlspecialchars($sexoInfo['texto'], ENT_QUOTES, 'UTF-8') ?>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-primary me-1 btn-editar"
-                                                data-id="<?= (int) $p['id_paciente'] ?>"
-                                                title="Editar">
-                                            <i class="bi bi-pencil"></i>
-                                        </button>
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-danger btn-eliminar"
-                                                data-id="<?= (int) $p['id_paciente'] ?>"
-                                                title="Eliminar">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </td>
-                                </tr>
+    data-id="<?= (int) $p['id_paciente'] ?>"
+    data-nombres="<?= htmlspecialchars((string) ($p['nombres'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+    data-apellidos="<?= htmlspecialchars((string) ($p['apellidos'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+    data-identidad="<?= htmlspecialchars((string) ($p['identidad'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+    data-telefono="<?= htmlspecialchars((string) ($p['telefono'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+    data-fecha-nacimiento="<?= htmlspecialchars((string) ($p['fecha_nacimiento'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+    data-direccion="<?= htmlspecialchars((string) ($p['direccion'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+    data-busqueda="<?= htmlspecialchars(strtolower($nombreCompleto . ' ' . $identidad), ENT_QUOTES, 'UTF-8') ?>"
+    data-sexo="<?= htmlspecialchars($sexoInfo['clave'], ENT_QUOTES, 'UTF-8') ?>">
+    <td>
+        <strong><?= htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') ?></strong>
+        <?php if ($direccion !== ''): ?>
+            <small class="d-block text-secondary">
+                <?= htmlspecialchars($direccion, ENT_QUOTES, 'UTF-8') ?>
+            </small>
+        <?php endif; ?>
+    </td>
+    <td><?= $identidad !== '' ? htmlspecialchars($identidad, ENT_QUOTES, 'UTF-8') : '-' ?></td>
+    <td><?= $telefono !== '' ? htmlspecialchars($telefono, ENT_QUOTES, 'UTF-8') : '-' ?></td>
+    <td><?= htmlspecialchars($fechaNac, ENT_QUOTES, 'UTF-8') ?></td>
+    <td>
+        <span class="badge bg-light text-dark border">
+            <?= htmlspecialchars($sexoInfo['texto'], ENT_QUOTES, 'UTF-8') ?>
+        </span>
+    </td>
+    <td>
+        <button type="button"
+                class="btn btn-sm btn-outline-primary me-1 btn-editar"
+                data-id="<?= (int) $p['id_paciente'] ?>"
+                title="Editar">
+            <i class="bi bi-pencil"></i>
+        </button>
+        <button type="button"
+                class="btn btn-sm btn-outline-danger btn-eliminar"
+                data-id="<?= (int) $p['id_paciente'] ?>"
+                title="Eliminar">
+            <i class="bi bi-trash"></i>
+        </button>
+    </td>
+</tr>
+                                    
                             <?php endforeach; ?>
 
                             <tr id="sinResultados" class="d-none">
@@ -355,8 +366,9 @@ function formatearFecha(?string $fecha): string
                 </button>
             </div>
 
-            <form id="formPaciente">
+            <form id="formPaciente" novalidate>
                 <div class="modal-body">
+                    <div class="form-feedback mb-3" data-form-feedback aria-live="polite"></div>
                     <div class="row g-3">
 
                         <div class="col-md-6">
@@ -366,6 +378,7 @@ function formatearFecha(?string $fecha): string
                             <input type="text" class="form-control"
                                 id="nombres" name="nombres"
                                 required maxlength="100">
+                            <div class="invalid-feedback">Ingresa los nombres.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -375,6 +388,7 @@ function formatearFecha(?string $fecha): string
                             <input type="text" class="form-control"
                                 id="apellidos" name="apellidos"
                                 required maxlength="100">
+                            <div class="invalid-feedback">Ingresa los apellidos.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -383,7 +397,8 @@ function formatearFecha(?string $fecha): string
                             </label>
                             <input type="text" class="form-control"
                                 id="identidad" name="identidad"
-                                maxlength="20">
+                                maxlength="13">
+                            <div class="invalid-feedback">La identidad debe tener exactamente 13 dígitos.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -392,7 +407,8 @@ function formatearFecha(?string $fecha): string
                             </label>
                             <input type="tel" class="form-control"
                                 id="telefono" name="telefono"
-                                maxlength="20">
+                                maxlength="8">
+                            <div class="invalid-feedback">El teléfono debe tener exactamente 8 dígitos.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -402,6 +418,7 @@ function formatearFecha(?string $fecha): string
                             <input type="date" class="form-control"
                                 id="fecha_nacimiento"
                                 name="fecha_nacimiento">
+                            <div class="invalid-feedback">La fecha de nacimiento no puede ser futura.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -422,7 +439,8 @@ function formatearFecha(?string $fecha): string
                             </label>
                             <textarea class="form-control"
                                 id="direccion" name="direccion"
-                                rows="3"></textarea>
+                                rows="3" maxlength="200"></textarea>
+                            <div class="invalid-feedback">La dirección no puede superar 200 caracteres.</div>
                         </div>
 
                     </div>
@@ -446,7 +464,6 @@ function formatearFecha(?string $fecha): string
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="js/app.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const inputBuscar = document.getElementById('buscarPaciente');
@@ -476,31 +493,105 @@ document.addEventListener('DOMContentLoaded', () => {
     inputBuscar?.addEventListener('input', filtrarTabla);
     selectSexo?.addEventListener('change', filtrarTabla);
 
-    const botonesLogout = document.querySelectorAll('.btn-cerrar-sesion');
-    const urlLogout = 'logout.php'; // Cambia esta ruta si tu endpoint de logout está en otra carpeta (ej. '../api/logout.php')
-    const urlLogin  = 'login.php';  // Cambia al nombre de tu login si es distinto (ej. 'index.php')
-
-    botonesLogout.forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            btn.disabled = true;
-            try {
-                const resp = await fetch(urlLogout, { method: 'POST' });
-                const data = await resp.json().catch(() => ({}));
-
-                if (resp.ok && !data.error) {
-                    window.location.href = urlLogin;
-                } else {
-                    alert(data.mensaje || 'No se pudo cerrar la sesión.');
-                    btn.disabled = false;
-                }
-            } catch (err) {
-                alert('Error de conexión al intentar cerrar sesión.');
-                btn.disabled = false;
-            }
-        });
-    });
 });
 </script>
+
+<!-- Modal Editar Paciente -->
+<div class="modal fade" id="modalEditarPaciente" tabindex="-1" aria-labelledby="tituloModalEditarPaciente" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <form id="formEditarPaciente" novalidate>
+        <div class="modal-header">
+          <h5 class="modal-title" id="tituloModalEditarPaciente">
+            <i class="bi bi-pencil-square me-2"></i>Editar paciente
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-feedback mb-3" data-form-feedback aria-live="polite"></div>
+          <!-- ID oculto del paciente a actualizar -->
+          <input type="hidden" id="edit_id_paciente" name="id_paciente">
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="edit_identidad" class="form-label">Identidad</label>
+              <input type="text" class="form-control" id="edit_identidad" name="identidad" required maxlength="13">
+              <div class="invalid-feedback">Ingresa una identidad válida de 13 dígitos.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="edit_telefono" class="form-label">Teléfono</label>
+              <input type="tel" class="form-control" id="edit_telefono" name="telefono" maxlength="8">
+              <div class="invalid-feedback">El teléfono debe tener exactamente 8 dígitos.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="edit_nombres" class="form-label">Nombres</label>
+              <input type="text" class="form-control" id="edit_nombres" name="nombres" required>
+              <div class="invalid-feedback">Ingresa los nombres.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="edit_apellidos" class="form-label">Apellidos</label>
+              <input type="text" class="form-control" id="edit_apellidos" name="apellidos" required>
+              <div class="invalid-feedback">Ingresa los apellidos.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="edit_fecha_nacimiento" class="form-label">Fecha de nacimiento</label>
+              <input type="date" class="form-control" id="edit_fecha_nacimiento" name="fecha_nacimiento">
+              <div class="invalid-feedback">La fecha de nacimiento no puede ser futura.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="edit_sexo" class="form-label">Sexo</label>
+              <select class="form-select" id="edit_sexo" name="sexo">
+                <option value="">Seleccionar</option>
+                <option value="masculino">Masculino</option>
+                <option value="femenino">Femenino</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label for="edit_direccion" class="form-label">Dirección</label>
+              <input type="text" class="form-control" id="edit_direccion" name="direccion" maxlength="200">
+              <div class="invalid-feedback">La dirección no puede superar 200 caracteres.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg me-1"></i>Guardar cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalConfirmarEliminarPaciente" tabindex="-1" aria-labelledby="tituloConfirmarEliminarPaciente" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="tituloConfirmarEliminarPaciente">Eliminar paciente</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">¿Confirmas que deseas eliminar este paciente? Esta acción no se puede deshacer.</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirmarEliminarPaciente">
+          <i class="bi bi-trash me-1"></i>Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/pacientes.js"></script>
 
 </body>
 </html>
