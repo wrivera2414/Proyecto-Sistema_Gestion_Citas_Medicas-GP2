@@ -41,14 +41,17 @@ function validarDatosPaciente(array $input, bool $edicion = false): array
     } elseif ((function_exists('mb_strlen') ? mb_strlen($datos['apellidos']) : strlen($datos['apellidos'])) > 100) {
         $errores[] = 'Los apellidos no pueden superar 100 caracteres.';
     }
-    if ($edicion && $datos['identidad'] === '') {
-        $errores[] = 'La identidad es obligatoria para editar.';
+    if (!$edicion && $datos['identidad'] !== '' && !preg_match('/^\d{4}-\d{4}-\d{5}$/', $datos['identidad'])) {
+        $errores[] = 'La identidad debe tener el formato 0000-0000-00000.';
     }
-    if ($datos['identidad'] !== '' && !preg_match('/^\d{13}$/', $datos['identidad'])) {
-        $errores[] = 'La identidad debe contener exactamente 13 dígitos.';
+    if (preg_match('/\p{N}/u', $datos['nombres']) === 1) {
+        $errores[] = 'Los nombres no pueden contener números.';
     }
-    if ($datos['telefono'] !== '' && !preg_match('/^\d{8}$/', $datos['telefono'])) {
-        $errores[] = 'El teléfono debe contener exactamente 8 dígitos.';
+    if (preg_match('/\p{N}/u', $datos['apellidos']) === 1) {
+        $errores[] = 'Los apellidos no pueden contener números.';
+    }
+    if ($datos['telefono'] !== '' && !preg_match('/^\d{4}-\d{4}$/', $datos['telefono'])) {
+        $errores[] = 'El teléfono debe tener el formato 0000-0000.';
     }
     if ($datos['direccion'] !== '' && (function_exists('mb_strlen') ? mb_strlen($datos['direccion']) : strlen($datos['direccion'])) > 200) {
         $errores[] = 'La dirección no puede superar 200 caracteres.';
@@ -62,8 +65,20 @@ function validarDatosPaciente(array $input, bool $edicion = false): array
             || $fecha->format('Y-m-d') !== $datos['fecha_nacimiento']
         ) {
             $errores[] = 'La fecha de nacimiento no es válida.';
-        } elseif ($datos['fecha_nacimiento'] > date('Y-m-d')) {
-            $errores[] = 'La fecha de nacimiento no puede ser futura.';
+        } else {
+            $hoy = new DateTimeImmutable('today');
+            $anioMinimo = (int) $hoy->format('Y') - 100;
+            $mes = (int) $hoy->format('n');
+            $primerDiaMes = new DateTimeImmutable(sprintf('%04d-%02d-01', $anioMinimo, $mes));
+            $ultimoDiaMes = (int) $primerDiaMes->modify('+1 month -1 day')->format('j');
+            $fechaMinima = $primerDiaMes->setDate(
+                $anioMinimo,
+                $mes,
+                min((int) $hoy->format('j'), $ultimoDiaMes)
+            );
+            if ($fecha > $hoy || $fecha < $fechaMinima) {
+                $errores[] = 'La fecha debe estar entre hoy y la fecha de hace 100 años.';
+            }
         }
     }
     if ($datos['sexo'] !== '' && !in_array($datos['sexo'], ['masculino', 'femenino', 'otro'], true)) {

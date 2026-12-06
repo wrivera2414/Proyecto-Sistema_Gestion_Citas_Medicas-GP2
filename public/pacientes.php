@@ -4,6 +4,17 @@ require_once dirname(__DIR__) . '/models/PacienteModel.php';
 
 $pacientes = [];
 $errorDb = null;
+$fechaHoy = new DateTimeImmutable('today');
+$anioMinimoNacimiento = (int) $fechaHoy->format('Y') - 100;
+$mesMinimoNacimiento = (int) $fechaHoy->format('n');
+$primerDiaMesMinimo = new DateTimeImmutable(sprintf('%04d-%02d-01', $anioMinimoNacimiento, $mesMinimoNacimiento));
+$ultimoDiaMesMinimo = (int) $primerDiaMesMinimo->modify('+1 month -1 day')->format('j');
+$fechaNacimientoMinima = $primerDiaMesMinimo->setDate(
+    $anioMinimoNacimiento,
+    $mesMinimoNacimiento,
+    min((int) $fechaHoy->format('j'), $ultimoDiaMesMinimo)
+)->format('Y-m-d');
+$fechaNacimientoMaxima = $fechaHoy->format('Y-m-d');
 
 try {
     $pacienteModel = new PacienteModel();
@@ -378,7 +389,7 @@ function formatearFecha(?string $fecha): string
                             <input type="text" class="form-control"
                                 id="nombres" name="nombres"
                                 required maxlength="100">
-                            <div class="invalid-feedback">Ingresa los nombres.</div>
+                            <div class="invalid-feedback">Ingresa los nombres sin números.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -388,7 +399,7 @@ function formatearFecha(?string $fecha): string
                             <input type="text" class="form-control"
                                 id="apellidos" name="apellidos"
                                 required maxlength="100">
-                            <div class="invalid-feedback">Ingresa los apellidos.</div>
+                            <div class="invalid-feedback">Ingresa los apellidos sin números.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -397,8 +408,9 @@ function formatearFecha(?string $fecha): string
                             </label>
                             <input type="text" class="form-control"
                                 id="identidad" name="identidad"
-                                maxlength="13">
-                            <div class="invalid-feedback">La identidad debe tener exactamente 13 dígitos.</div>
+                                inputmode="numeric" placeholder="0000-0000-00000"
+                                maxlength="15" autocomplete="off">
+                            <div class="invalid-feedback">La identidad debe tener el formato 0000-0000-00000.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -407,8 +419,9 @@ function formatearFecha(?string $fecha): string
                             </label>
                             <input type="tel" class="form-control"
                                 id="telefono" name="telefono"
-                                maxlength="8">
-                            <div class="invalid-feedback">El teléfono debe tener exactamente 8 dígitos.</div>
+                                inputmode="numeric" placeholder="0000-0000"
+                                maxlength="9">
+                            <div class="invalid-feedback">El teléfono debe tener el formato 0000-0000.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -417,8 +430,10 @@ function formatearFecha(?string $fecha): string
                             </label>
                             <input type="date" class="form-control"
                                 id="fecha_nacimiento"
-                                name="fecha_nacimiento">
-                            <div class="invalid-feedback">La fecha de nacimiento no puede ser futura.</div>
+                                name="fecha_nacimiento"
+                                min="<?= $fechaNacimientoMinima ?>"
+                                max="<?= $fechaNacimientoMaxima ?>">
+                            <div class="invalid-feedback">La fecha debe estar entre hoy y la fecha de hace 100 años.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -516,32 +531,33 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="row g-3">
             <div class="col-md-6">
               <label for="edit_identidad" class="form-label">Identidad</label>
-              <input type="text" class="form-control" id="edit_identidad" name="identidad" required maxlength="13">
-              <div class="invalid-feedback">Ingresa una identidad válida de 13 dígitos.</div>
+              <input type="text" class="form-control" id="edit_identidad" inputmode="numeric"
+                     placeholder="0000-0000-00000" maxlength="15" disabled>
             </div>
 
             <div class="col-md-6">
               <label for="edit_telefono" class="form-label">Teléfono</label>
-              <input type="tel" class="form-control" id="edit_telefono" name="telefono" maxlength="8">
-              <div class="invalid-feedback">El teléfono debe tener exactamente 8 dígitos.</div>
+              <input type="tel" class="form-control" id="edit_telefono" name="telefono" inputmode="numeric" placeholder="0000-0000" maxlength="9">
+              <div class="invalid-feedback">El teléfono debe tener el formato 0000-0000.</div>
             </div>
 
             <div class="col-md-6">
               <label for="edit_nombres" class="form-label">Nombres</label>
-              <input type="text" class="form-control" id="edit_nombres" name="nombres" required>
-              <div class="invalid-feedback">Ingresa los nombres.</div>
+              <input type="text" class="form-control" id="edit_nombres" name="nombres" required maxlength="100">
+              <div class="invalid-feedback">Ingresa los nombres sin números.</div>
             </div>
 
             <div class="col-md-6">
               <label for="edit_apellidos" class="form-label">Apellidos</label>
-              <input type="text" class="form-control" id="edit_apellidos" name="apellidos" required>
-              <div class="invalid-feedback">Ingresa los apellidos.</div>
+              <input type="text" class="form-control" id="edit_apellidos" name="apellidos" required maxlength="100">
+              <div class="invalid-feedback">Ingresa los apellidos sin números.</div>
             </div>
 
             <div class="col-md-6">
               <label for="edit_fecha_nacimiento" class="form-label">Fecha de nacimiento</label>
-              <input type="date" class="form-control" id="edit_fecha_nacimiento" name="fecha_nacimiento">
-              <div class="invalid-feedback">La fecha de nacimiento no puede ser futura.</div>
+              <input type="date" class="form-control" id="edit_fecha_nacimiento" name="fecha_nacimiento"
+                     min="<?= $fechaNacimientoMinima ?>" max="<?= $fechaNacimientoMaxima ?>">
+              <div class="invalid-feedback">La fecha debe estar entre hoy y la fecha de hace 100 años.</div>
             </div>
 
             <div class="col-md-6">
@@ -591,7 +607,7 @@ document.addEventListener('DOMContentLoaded', () => {
   </div>
 </div>
 
-<script src="js/pacientes.js"></script>
+<script src="js/pacientes.js?v=<?= filemtime(__DIR__ . '/js/pacientes.js') ?>"></script>
 
 </body>
 </html>

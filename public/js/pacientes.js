@@ -78,40 +78,95 @@ document.addEventListener('DOMContentLoaded', () => {
     return datos;
   }
 
-  function validarFormulario(form) {
+  function obtenerLimitesFecha() {
+    const hoy = new Date();
+    const anioMinimo = hoy.getFullYear() - 100;
+    const ultimoDia = new Date(anioMinimo, hoy.getMonth() + 1, 0).getDate();
+    const fechaMinima = new Date(anioMinimo, hoy.getMonth(), Math.min(hoy.getDate(), ultimoDia));
+    const aISO = (fecha) => [
+      fecha.getFullYear(),
+      String(fecha.getMonth() + 1).padStart(2, '0'),
+      String(fecha.getDate()).padStart(2, '0')
+    ].join('-');
+
+    return { minimo: aISO(fechaMinima), maximo: aISO(hoy) };
+  }
+
+  function aplicarFormatoNumerico(input, grupos) {
+    const digitos = input.value.replace(/\D/g, '').slice(0, grupos.reduce((total, grupo) => total + grupo, 0));
+    let posicion = 0;
+    input.value = grupos.reduce((valor, grupo, indice) => {
+      const parte = digitos.slice(posicion, posicion + grupo);
+      posicion += grupo;
+      return valor + (indice > 0 && parte ? '-' : '') + parte;
+    }, '');
+  }
+
+  function actualizarValidaciones(form) {
     const identidad = form.querySelector('[name="identidad"]');
     const telefono = form.querySelector('[name="telefono"]');
     const fecha = form.querySelector('[name="fecha_nacimiento"]');
+    const nombres = form.querySelector('[name="nombres"]');
+    const apellidos = form.querySelector('[name="apellidos"]');
+    const limitesFecha = obtenerLimitesFecha();
 
-    if (identidad) {
+    if (identidad && !identidad.readOnly) {
+      aplicarFormatoNumerico(identidad, [4, 4, 5]);
       const valor = identidad.value.trim();
-      identidad.setCustomValidity(valor && !/^\d{13}$/.test(valor)
-        ? 'La identidad debe contener exactamente 13 dígitos.'
+      identidad.setCustomValidity(valor && !/^\d{4}-\d{4}-\d{5}$/.test(valor)
+        ? 'La identidad debe tener el formato 0000-0000-00000.'
         : '');
     }
 
     if (telefono) {
+      aplicarFormatoNumerico(telefono, [4, 4]);
       const valor = telefono.value.trim();
-      telefono.setCustomValidity(valor && !/^\d{8}$/.test(valor)
-        ? 'El teléfono debe contener exactamente 8 dígitos.'
+      telefono.setCustomValidity(valor && !/^\d{4}-\d{4}$/.test(valor)
+        ? 'El teléfono debe tener el formato 0000-0000.'
         : '');
     }
+
+    [nombres, apellidos].forEach((campo) => {
+      if (campo) {
+        campo.setCustomValidity(/\p{N}/u.test(campo.value)
+          ? 'Este campo no puede contener números.'
+          : '');
+      }
+    });
 
     if (fecha) {
-      const hoy = new Date();
-      hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
-      const fechaHoy = hoy.toISOString().split('T')[0];
-      fecha.setCustomValidity(fecha.value && fecha.value > fechaHoy
-        ? 'La fecha de nacimiento no puede ser futura.'
+      fecha.min = limitesFecha.minimo;
+      fecha.max = limitesFecha.maximo;
+      fecha.setCustomValidity(fecha.value && (fecha.value < limitesFecha.minimo || fecha.value > limitesFecha.maximo)
+        ? 'La fecha debe estar entre hoy y hace 100 años.'
         : '');
     }
+  }
 
+  function validarFormulario(form) {
+    actualizarValidaciones(form);
     form.classList.add('was-validated');
     if (form.checkValidity()) return true;
 
     form.querySelector(':invalid')?.focus();
     return false;
   }
+
+  [formPaciente, formEditar].forEach((form) => {
+    if (!form) return;
+
+    form.addEventListener('input', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      if (input.name === 'identidad' && !input.readOnly) {
+        aplicarFormatoNumerico(input, [4, 4, 5]);
+      } else if (input.name === 'telefono') {
+        aplicarFormatoNumerico(input, [4, 4]);
+      }
+      actualizarValidaciones(form);
+    });
+    actualizarValidaciones(form);
+  });
 
   function bloquearBoton(boton, bloqueado, textoBloqueado) {
     if (!boton) return;
@@ -223,7 +278,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const payload = {
         accion: 'editar',
         id_paciente: Number(formData.get('id_paciente')),
-        identidad: (formData.get('identidad') || '').trim(),
         nombres: (formData.get('nombres') || '').trim(),
         apellidos: (formData.get('apellidos') || '').trim(),
         telefono: (formData.get('telefono') || '').trim(),
@@ -278,10 +332,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function cargarDatosEnModal(idPaciente, fila) {
     document.getElementById('edit_id_paciente').value = idPaciente || '';
-    document.getElementById('edit_identidad').value = fila.dataset.identidad || '';
+    const identidad = fila.dataset.identidad || '';
+    document.getElementById('edit_identidad').value = /^\d{13}$/.test(identidad)
+      ? `${identidad.slice(0, 4)}-${identidad.slice(4, 8)}-${identidad.slice(8)}`
+      : identidad;
     document.getElementById('edit_nombres').value = fila.dataset.nombres || '';
     document.getElementById('edit_apellidos').value = fila.dataset.apellidos || '';
-    document.getElementById('edit_telefono').value = fila.dataset.telefono || '';
+    const telefono = document.getElementById('edit_telefono');
+    telefono.value = fila.dataset.telefono || '';
+    aplicarFormatoNumerico(telefono, [4, 4]);
     document.getElementById('edit_direccion').value = fila.dataset.direccion || '';
     document.getElementById('edit_fecha_nacimiento').value = fila.dataset.fechaNacimiento || '';
 

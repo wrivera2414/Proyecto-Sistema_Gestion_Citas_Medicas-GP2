@@ -68,8 +68,7 @@ public function crear(array $datos): int
 public function actualizar(int $idPaciente, array $datos): bool
 {
     $sql = 'UPDATE pacientes
-            SET identidad = :identidad,
-                nombres = :nombres,
+            SET nombres = :nombres,
                 apellidos = :apellidos,
                 telefono = :telefono,
                 fecha_nacimiento = :fecha_nacimiento,
@@ -80,7 +79,6 @@ public function actualizar(int $idPaciente, array $datos): bool
     $stmt = $this->db->prepare($sql);
     return $stmt->execute([
         ':id_paciente'      => $idPaciente,
-        ':identidad'        => $datos['identidad'],
         ':nombres'          => $datos['nombres'],
         ':apellidos'        => $datos['apellidos'],
         ':telefono'         => $datos['telefono'],
