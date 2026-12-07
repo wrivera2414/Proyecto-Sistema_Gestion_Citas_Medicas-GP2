@@ -1,5 +1,7 @@
-
 <?php
+require_once dirname(__DIR__) . '/views/sesion.php';
+require_once dirname(__DIR__) . '/controllers/EspecialidadController.php';
+
 $paginaActual = basename($_SERVER['PHP_SELF']);
 ?>
 <!DOCTYPE html>
@@ -10,86 +12,19 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
     <title>MediCitas | Gestión de especialidades</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/estilos.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css">
 </head>
+
+
 <body>
 
 <div class="app-container">
 
-    <aside class="sidebar">
-
-        <div class="brand">
-            <div class="brand-icon">
-                <i class="bi bi-heart-pulse-fill"></i>
-            </div>
-            <div>
-                <h4>MediCitas</h4>
-                <small>Gestión médica</small>
-            </div>
-        </div>
-
-        <div class="menu-label">MENÚ PRINCIPAL</div>
-
-        <nav class="menu">
-
-            <a href="menu.php"
-               class="menu-link <?= $paginaActual === 'menu.php' ? 'active' : '' ?>">
-                <i class="bi bi-grid-1x2-fill"></i>
-                <span>Dashboard</span>
-            </a>
-
-            <a href="pacientes.php"
-               class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
-                <i class="bi bi-people"></i>
-                <span>Pacientes</span>
-            </a>
-
-            <a href="medicos.php"
-               class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
-                <i class="bi bi-person-badge"></i>
-                <span>Médicos</span>
-            </a>
-
-            <a href="especialidades.php"
-               class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-pulse"></i>
-                <span>Especialidades</span>
-            </a>
-
-            <a href="consultas.php"
-               class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-heart"></i>
-                <span>Consultas</span>
-            </a>
-
-            <a href="citas.php"
-               class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
-                <i class="bi bi-calendar2-check"></i>
-                <span>Citas médicas</span>
-            </a>
-
-            <a href="facturacion.php"
-               class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
-                <i class="bi bi-receipt"></i>
-                <span>Facturación</span>
-            </a>
-
-        </nav>
-
-        <div class="sidebar-footer">
-            <div class="user-avatar">JF</div>
-            <div>
-                <strong>Administrador</strong>
-                <small>Panel de gestión</small>
-            </div>
-            <i class="bi bi-three-dots"></i>
-        </div>
-
-    </aside>
+ <?php require dirname(__DIR__) . '/views/sidebar.php'; ?>
 
     <main class="main-content">
-
+       
         <header class="topbar">
 
             <div>
@@ -197,11 +132,6 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             </div>
 
-            <div class="demo-notice mt-4">
-                <i class="bi bi-info-circle"></i>
-                Los registros de esta versión son de demostración.
-                La conexión con MySQL se realizará posteriormente.
-            </div>
 
         </section>
 
@@ -274,7 +204,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 id="duracion"
                                 class="form-control"
                                 min="5"
-                                max="240"
+                                max="480"
                                 step="5"
                                 value="30"
                                 required>
@@ -341,6 +271,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 <script>
 
+
 let especialidades = [];
 let especialidadEditando = null;
 
@@ -349,10 +280,51 @@ const tabla = document.getElementById("tablaEspecialidades");
 const buscador = document.getElementById("buscarEspecialidad");
 const filtro = document.getElementById("filtroEstado");
 
+const API = "especialidades_api.php";
+
+// Escapar texto antes de mostrarlo en la tabla
+function escaparHTML(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caracter => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[caracter]);
+}
+
+// Consultar la base de datos
+async function cargarEspecialidades() {
+    try {
+        const parametros = new URLSearchParams({
+            buscar: buscador.value.trim(),
+            estado: filtro.value
+        });
+
+        const respuesta = await fetch(`${API}?${parametros}`);
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || resultado.error) {
+            throw new Error(resultado.mensaje || "No se pudieron cargar las especialidades.");
+        }
+
+        especialidades = resultado.datos || [];
+        mostrarEspecialidades();
+
+    } catch (error) {
+        console.error(error);
+        tabla.innerHTML = `
+            <tr>
+                <td colspan="5" class="text-center py-5 text-danger">
+                    ${escaparHTML(error.message)}
+                </td>
+            </tr>`;
+    }
+}
+
+// Abrir modal para registrar
 function nuevaEspecialidad() {
-
     especialidadEditando = null;
-
     formulario.reset();
 
     document.getElementById("tituloModal").textContent =
@@ -360,11 +332,10 @@ function nuevaEspecialidad() {
 
     document.getElementById("duracion").value = 30;
     document.getElementById("estado").value = "Activa";
-
 }
 
-formulario.addEventListener("submit", function(evento) {
-
+// Guardar o actualizar
+formulario.addEventListener("submit", async function(evento) {
     evento.preventDefault();
 
     if (!formulario.checkValidity()) {
@@ -372,176 +343,109 @@ formulario.addEventListener("submit", function(evento) {
         return;
     }
 
-    const nombre = document.getElementById("nombre").value.trim();
-
-    const duplicada = especialidades.some(e =>
-        e.nombre.toLowerCase() === nombre.toLowerCase() &&
-        e.id !== especialidadEditando
-    );
-
-    if (duplicada) {
-        alert("Esta especialidad ya está registrada.");
-        return;
-    }
-
-    const especialidad = {
-
-        id: especialidadEditando || Date.now(),
-
-        nombre: nombre,
-
+    const datos = {
+        accion: especialidadEditando ? "editar" : "crear",
+        nombre: document.getElementById("nombre").value.trim(),
         descripcion: document.getElementById("descripcion").value.trim(),
-
-        duracion: Number(document.getElementById("duracion").value),
-
+        duracion: document.getElementById("duracion").value,
         estado: document.getElementById("estado").value
-
     };
 
     if (especialidadEditando) {
-
-        especialidades = especialidades.map(e =>
-            e.id === especialidadEditando ? especialidad : e
-        );
-
-    } else {
-
-        especialidades.push(especialidad);
-
+        datos.id = especialidadEditando;
     }
 
-    formulario.reset();
+    try {
+        const respuesta = await fetch(API, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(datos)
+        });
 
-    especialidadEditando = null;
+        const resultado = await respuesta.json();
 
-    bootstrap.Modal.getOrCreateInstance(
-        document.getElementById("modalEspecialidad")
-    ).hide();
+        if (!respuesta.ok || resultado.error) {
+            throw new Error(resultado.mensaje || "No se pudo guardar.");
+        }
 
-    mostrarEspecialidades();
+        mostrarNotificacion(resultado.mensaje, 'success');
 
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById("modalEspecialidad")
+        ).hide();
+
+        formulario.reset();
+        especialidadEditando = null;
+
+        await cargarEspecialidades();
+
+    } catch (error) {
+        alert(error.message);
+        console.error(error);
+    }
 });
 
-function escaparHTML(valor) {
-
-    return String(valor).replace(/[&<>"']/g, function(caracter) {
-
-        return {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        }[caracter];
-
-    });
-
-}
-
+// Mostrar registros en la tabla
 function mostrarEspecialidades() {
-
-    const texto = buscador.value.trim().toLowerCase();
-
-    const estado = filtro.value;
-
-    const resultados = especialidades.filter(e => {
-
-        return (
-
-            (
-                e.nombre.toLowerCase().includes(texto) ||
-                e.descripcion.toLowerCase().includes(texto)
-            ) &&
-
-            (!estado || e.estado === estado)
-
-        );
-
-    });
-
-    if (resultados.length === 0) {
-
+    if (especialidades.length === 0) {
         tabla.innerHTML = `
             <tr>
                 <td colspan="5" class="text-center py-5">
                     <i class="bi bi-clipboard2-pulse fs-1 text-secondary"></i>
                     <p class="mt-2 mb-0">
-                        No se encontraron especialidades.
+                        Todavía no hay especialidades registradas.
                     </p>
                 </td>
-            </tr>
-        `;
-
+            </tr>`;
         return;
-
     }
 
-    tabla.innerHTML = resultados.map(e => `
-
+    tabla.innerHTML = especialidades.map(e => `
         <tr>
-
-            <td>
-                <strong>${escaparHTML(e.nombre)}</strong>
-            </td>
-
-            <td>
-                ${escaparHTML(e.descripcion || "Sin descripción")}
-            </td>
-
-            <td>
-                ${e.duracion} minutos
-            </td>
-
+            <td><strong>${escaparHTML(e.nombre)}</strong></td>
+            <td>${escaparHTML(e.descripcion || "Sin descripción")}</td>
+            <td>${escaparHTML(e.duracion)} minutos</td>
             <td>
                 <span class="badge ${e.estado === "Activa" ? "bg-success" : "bg-secondary"}">
                     ${escaparHTML(e.estado)}
                 </span>
             </td>
-
             <td>
-
                 <button
                     type="button"
                     class="btn btn-sm btn-outline-primary me-1"
-                    onclick="editarEspecialidad(${e.id})"
+                    onclick="editarEspecialidad(${Number(e.id_especialidad)})"
                     title="Editar">
-
                     <i class="bi bi-pencil"></i>
-
                 </button>
 
                 <button
                     type="button"
-                    class="btn btn-sm btn-outline-danger"
-                    onclick="eliminarEspecialidad(${e.id})"
-                    title="Eliminar">
-
-                    <i class="bi bi-trash"></i>
-
+                    class="btn btn-sm ${e.estado === "Activa" ? "btn-outline-danger" : "btn-outline-success"}"
+                    onclick="cambiarEstado(${Number(e.id_especialidad)}, '${e.estado === "Activa" ? "Inactiva" : "Activa"}')"
+                    title="${e.estado === "Activa" ? "Desactivar" : "Activar"}">
+                    <i class="bi ${e.estado === "Activa" ? "bi-toggle-off" : "bi-toggle-on"}"></i>
                 </button>
-
             </td>
-
         </tr>
-
     `).join("");
-
 }
 
+// Abrir modal para editar
 function editarEspecialidad(id) {
-
-    const especialidad = especialidades.find(e => e.id === id);
+    const especialidad = especialidades.find(
+        e => Number(e.id_especialidad) === Number(id)
+    );
 
     if (!especialidad) return;
 
-    especialidadEditando = id;
+    especialidadEditando = Number(id);
 
     document.getElementById("nombre").value = especialidad.nombre;
-
-    document.getElementById("descripcion").value = especialidad.descripcion;
-
+    document.getElementById("descripcion").value = especialidad.descripcion || "";
     document.getElementById("duracion").value = especialidad.duracion;
-
     document.getElementById("estado").value = especialidad.estado;
 
     document.getElementById("tituloModal").textContent =
@@ -550,24 +454,97 @@ function editarEspecialidad(id) {
     bootstrap.Modal.getOrCreateInstance(
         document.getElementById("modalEspecialidad")
     ).show();
-
 }
 
-function eliminarEspecialidad(id) {
+// Activar o desactivar
+async function cambiarEstado(id, estado) {
+    const accion = estado === "Activa" ? "activar" : "desactivar";
 
-    if (!confirm("¿Deseas eliminar esta especialidad?")) return;
+    if (!confirm(`¿Deseas ${accion} esta especialidad?`)) return;
 
-    especialidades = especialidades.filter(e => e.id !== id);
+    try {
+        const respuesta = await fetch(API, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                accion: "estado",
+                id: id,
+                estado: estado
+            })
+        });
 
-    mostrarEspecialidades();
+        const resultado = await respuesta.json();
 
+        if (!respuesta.ok || resultado.error) {
+            throw new Error(resultado.mensaje || "No se pudo cambiar el estado.");
+        }
+
+        mostrarNotificacion(resultado.mensaje, 'success');
+        await cargarEspecialidades();
+
+   } catch (error) {
+    mostrarNotificacion(error.message, 'error');
+    console.error(error);
+    }
 }
 
-buscador.addEventListener("input", mostrarEspecialidades);
+// Buscar y filtrar
+buscador.addEventListener("input", cargarEspecialidades);
+filtro.addEventListener("change", cargarEspecialidades);
 
-filtro.addEventListener("change", mostrarEspecialidades);
+// Cargar datos al abrir la página
+document.addEventListener("DOMContentLoaded", cargarEspecialidades);
+
+
+function mostrarNotificacion(mensaje, tipo = 'success') {
+    const toastElemento = document.getElementById('notificacionToast');
+    const mensajeElemento = document.getElementById('mensajeToast');
+
+    mensajeElemento.textContent = mensaje;
+
+    toastElemento.classList.remove(
+        'text-bg-success',
+        'text-bg-danger',
+        'text-bg-warning'
+    );
+
+    toastElemento.classList.add(
+        tipo === 'success' ? 'text-bg-success' :
+        tipo === 'error' ? 'text-bg-danger' :
+        'text-bg-warning'
+    );
+
+    const toast = bootstrap.Toast.getOrCreateInstance(toastElemento, {
+        delay: 3000
+    });
+
+    toast.show();
+}
 
 </script>
+
+<div class="toast-container position-fixed top-0 end-0 p-3">
+    <div id="notificacionToast"
+         class="toast align-items-center text-bg-success border-0"
+         role="alert"
+         aria-live="assertive"
+         aria-atomic="true">
+
+        <div class="d-flex">
+            <div class="toast-body" id="mensajeToast">
+                Operación realizada correctamente.
+            </div>
+
+            <button type="button"
+                    class="btn-close btn-close-white me-2 m-auto"
+                    data-bs-dismiss="toast">
+            </button>
+        </div>
+    </div>
+</div>
+
 
 </body>
 </html>

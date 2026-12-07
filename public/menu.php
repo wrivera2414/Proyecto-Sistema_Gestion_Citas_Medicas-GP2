@@ -14,101 +14,8 @@
 
 <div class="app-container">
 
-    <aside class="sidebar">
-
-        <div class="brand">
-            <div class="brand-icon">
-                <i class="bi bi-heart-pulse-fill"></i>
-            </div>
-            <div>
-                <h4>MediCitas</h4>
-                <small>Gestión médica</small>
-            </div>
-        </div>
-
-        <div class="menu-label">MENÚ PRINCIPAL</div>
-
-        <nav class="menu">
-
-            <a href="menu.php"
-               class="menu-link <?= $paginaActual === 'menu.php' ? 'active' : '' ?>">
-                <i class="bi bi-grid-1x2-fill"></i>
-                <span>Dashboard</span>
-            </a>
-
-            <a href="pacientes.php"
-               class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
-                <i class="bi bi-people"></i>
-                <span>Pacientes</span>
-            </a>
-
-            <a href="medicos.php"
-               class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
-                <i class="bi bi-person-badge"></i>
-                <span>Médicos</span>
-            </a>
-
-            <a href="especialidades.php"
-               class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-pulse"></i>
-                <span>Especialidades</span>
-            </a>
-
-            <a href="consultas.php"
-               class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-heart"></i>
-                <span>Consultas</span>
-            </a>
-
-            <a href="citas.php"
-               class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
-                <i class="bi bi-calendar2-check"></i>
-                <span>Citas médicas</span>
-            </a>
-
-            <a href="facturacion.php"
-               class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
-                <i class="bi bi-receipt"></i>
-                <span>Facturación</span>
-            </a>
-
-        </nav>
-
-        <div class="dropup mt-auto">
-            <div class="sidebar-footer"
-                 role="button"
-                 data-bs-toggle="dropdown"
-                 aria-expanded="false"
-                 style="cursor: pointer;">
-                <div class="user-avatar"><?= htmlspecialchars($iniciales, ENT_QUOTES, 'UTF-8') ?></div>
-                <div>
-                    <strong><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></strong>
-                    <small><?= htmlspecialchars($rolUsuario, ENT_QUOTES, 'UTF-8') ?></small>
-                </div>
-                <i class="bi bi-three-dots"></i>
-            </div>
-
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm w-100 mb-2">
-                <?php if ($correoUsuario !== ''): ?>
-                    <li>
-                        <span class="dropdown-item-text small text-secondary">
-                            <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
-                        </span>
-                    </li>
-                    <li><hr class="dropdown-divider"></li>
-                <?php endif; ?>
-                <li>
-                    <button type="button"
-                            class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
-                        <i class="bi bi-box-arrow-right"></i>
-                        Cerrar sesión
-                    </button>
-                </li>
-            </ul>
-        </div>
-
-    </aside>
-
+    <?php require dirname(__DIR__) . '/views/sidebar.php'; ?>
+    
     <main class="main-content">
 
         <header class="topbar">
@@ -137,23 +44,90 @@
                         </div>
                     </div>
 
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
-                        <?php if ($correoUsuario !== ''): ?>
-                            <li>
-                                <span class="dropdown-item-text small text-secondary">
-                                    <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
-                                </span>
-                            </li>
-                            <li><hr class="dropdown-divider"></li>
-                        <?php endif; ?>
-                        <li>
-                            <button type="button"
-                                    class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
-                                <i class="bi bi-box-arrow-right"></i>
-                                Cerrar sesión
-                            </button>
-                        </li>
-                    </ul>
+                    
+<ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
+
+    <li class="px-3 py-2">
+        <strong><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></strong>
+        <br>
+        <small class="text-secondary">
+            <?= htmlspecialchars($rolUsuario, ENT_QUOTES, 'UTF-8') ?>
+        </small>
+    </li>
+
+    <?php if ($correoUsuario !== ''): ?>
+        <li>
+            <span class="dropdown-item-text small text-secondary">
+                <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
+            </span>
+        </li>
+    <?php endif; ?>
+
+    <li><hr class="dropdown-divider"></li>
+
+    <li>
+        <a class="dropdown-item" href="menu.php">
+            <i class="bi bi-grid me-2"></i> Dashboard
+        </a>
+    </li>
+
+    <li>
+        <a class="dropdown-item" href="pacientes.php">
+            <i class="bi bi-people me-2"></i> Pacientes
+        </a>
+    </li>
+
+    <li>
+        <a class="dropdown-item" href="medicos.php">
+            <i class="bi bi-person-badge me-2"></i> Médicos
+        </a>
+    </li>
+
+    <li>
+        <a class="dropdown-item" href="especialidades.php">
+            <i class="bi bi-clipboard2-pulse me-2"></i> Especialidades
+        </a>
+    </li>
+
+    <li>
+        <a class="dropdown-item" href="consultas.php">
+            <i class="bi bi-clipboard2-heart me-2"></i> Consultas
+        </a>
+    </li>
+
+    <li>
+        <a class="dropdown-item" href="citas.php">
+            <i class="bi bi-calendar-check me-2"></i> Citas médicas
+        </a>
+    </li>
+
+    <li>
+        <a class="dropdown-item" href="facturacion.php">
+            <i class="bi bi-receipt me-2"></i> Facturación
+        </a>
+    </li>
+
+    <?php if ($rolUsuario === 'Administrador'): ?>
+        <li>
+            <a class="dropdown-item" href="usuarios.php">
+                <i class="bi bi-person-gear me-2"></i> Gestión de usuarios
+            </a>
+        </li>
+    <?php endif; ?>
+
+    <li><hr class="dropdown-divider"></li>
+
+    <li>
+        <button type="button"
+                class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
+            <i class="bi bi-box-arrow-right"></i>
+            Cerrar sesión
+        </button>
+    </li>
+
+</ul>
+
+                    
                 </div>
 
             </div>
@@ -299,7 +273,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const botonesLogout = document.querySelectorAll('.btn-cerrar-sesion');
-    const urlLogout = '../public/logout.php'; // Cambia esta ruta si tu archivo logout está en otra carpeta
+    const urlLogout = 'logout.php';
     const urlLogin  = 'login.php';       // Cambia este nombre si tu pantalla de login se llama distinto (ej. index.php)
 
     botonesLogout.forEach((btn) => {

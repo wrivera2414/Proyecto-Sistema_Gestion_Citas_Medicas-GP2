@@ -43,3 +43,23 @@ if (count($palabras) >= 2) {
 $rolMayuscula = function_exists('mb_strtoupper')
     ? mb_strtoupper($rolUsuario, 'UTF-8')
     : strtoupper($rolUsuario);
+
+/**
+ * Comprueba si el usuario actual es administrador.
+ */
+function esAdministrador(): bool
+{
+    return isset($_SESSION['usuario']['rol'])
+        && $_SESSION['usuario']['rol'] === 'Administrador';
+}
+
+/**
+ * Restringe el acceso a los administradores.
+ */
+function exigirAdministrador(): void
+{
+    if (!esAdministrador()) {
+        http_response_code(403);
+        exit('Acceso denegado. No tienes permisos para realizar esta acción.');
+    }
+}    
