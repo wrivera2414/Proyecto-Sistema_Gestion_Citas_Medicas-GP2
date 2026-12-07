@@ -15,32 +15,38 @@ class AuthController {
     // Iniciar sesión
     public function login($datos) {
 
-        $correo = $datos['correo'] ?? '';
+        $correo = trim($datos['correo'] ?? '');
         $contrasena = $datos['contrasena'] ?? '';
 
-        if (!is_string($correo) || !is_string($contrasena) || trim($correo) === '' || $contrasena === '') {
+        if ($correo === '' || $contrasena === '') {
             return [
                 "error" => true,
                 "mensaje" => "Correo y contraseña son obligatorios"
             ];
         }
 
-       $correo = trim($correo);
         $usuario = $this->usuario->buscarPorCorreo($correo);
 
-        if (!is_array($usuario)) {
+        if (!$usuario) {
             return [
                 "error" => true,
                 "mensaje" => "Credenciales incorrectas"
             ];
         }
 
-        $hashGuardado = (string) ($usuario['contrasena'] ?? $usuario['password'] ?? '');
+        $hashGuardado = $usuario['contrasena'] ?? '';
 
-        if ($hashGuardado === '' || !password_verify($contrasena, $hashGuardado)) {
+        if (!password_verify($contrasena, $hashGuardado)) {
             return [
                 "error" => true,
                 "mensaje" => "Credenciales incorrectas"
+            ];
+        }
+
+        if (($usuario['estado'] ?? '') !== 'activo') {
+             return [
+                "error" => true,
+                "mensaje" => "Tu cuenta está inactiva. Contacta al administrador."
             ];
         }
 
@@ -65,7 +71,7 @@ class AuthController {
         ];
     }
 
-    // Consultar sesión activa
+    // Verificar sesión
     public function verificarSesion() {
 
         if (session_status() === PHP_SESSION_NONE) {
@@ -94,6 +100,7 @@ class AuthController {
         }
 
         $_SESSION = [];
+
         session_destroy();
 
         return [
@@ -101,21 +108,22 @@ class AuthController {
             "mensaje" => "Sesión cerrada correctamente"
         ];
     }
-    // Consultar roles disponibles
-public function obtenerRoles() {
 
-    $conn = Database::getConnection();
+    // Obtener roles disponibles
+    public function obtenerRoles() {
 
-    $sql = "SELECT id, nombre FROM roles ORDER BY id ASC";
+        $conn = Database::getConnection();
 
-    $stmt = $conn->prepare($sql);
-    $stmt->execute();
+        $sql = "SELECT id_rol, nombre
+                FROM roles
+                ORDER BY id_rol ASC";
 
-    $roles = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $stmt = $conn->prepare($sql);
+        $stmt->execute();
 
-    return [
-        "error" => false,
-        "roles" => $roles
-    ];
-}
+        return [
+            "error" => false,
+            "roles" => $stmt->fetchAll(PDO::FETCH_ASSOC)
+        ];
+    }
 }
