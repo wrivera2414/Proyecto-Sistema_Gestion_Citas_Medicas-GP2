@@ -8,7 +8,8 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/tema.js?v=20261207-electric"></script>
+    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
 </head>
 <body>
 
@@ -114,6 +115,19 @@
             </a>
         </li>
     <?php endif; ?>
+
+    <li><hr class="dropdown-divider"></li>
+
+    <li>
+        <button
+            type="button"
+            class="dropdown-item d-flex align-items-center gap-2"
+            id="btnCambiarTema"
+            aria-pressed="false">
+            <i class="bi bi-moon-stars me-2" id="iconoTema"></i>
+            <span id="textoTema">Activar tema oscuro</span>
+        </button>
+    </li>
 
     <li><hr class="dropdown-divider"></li>
 

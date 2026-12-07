@@ -1,5 +1,6 @@
 
 <?php
+require_once dirname(__DIR__) . '/views/sesion.php';
 $paginaActual = basename($_SERVER['PHP_SELF']);
 ?>
 <!DOCTYPE html>
@@ -11,7 +12,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/tema.js?v=20261207-electric"></script>
+    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
 </head>
 <body>
 
@@ -19,7 +21,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <aside class="sidebar">
 
-        <div class="brand">
+        <a href="menu.php" class="brand" aria-label="Volver al dashboard">
             <div class="brand-icon">
                 <i class="bi bi-heart-pulse-fill"></i>
             </div>
@@ -27,7 +29,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                 <h4>MediCitas</h4>
                 <small>Gestión médica</small>
             </div>
-        </div>
+        </a>
 
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
@@ -103,13 +105,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <i class="bi bi-bell"></i>
                 </button>
 
-                <div class="profile">
-                    <div class="profile-avatar">JF</div>
-                    <div>
-                        <strong>Juan Francisco</strong>
-                        <small>Administrador</small>
-                    </div>
-                </div>
+                <?php require dirname(__DIR__) . '/views/menu_usuario.php'; ?>
 
             </div>
 

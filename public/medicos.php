@@ -1,5 +1,6 @@
 
 <?php
+require_once dirname(__DIR__) . '/views/sesion.php';
 $paginaActual = basename($_SERVER['PHP_SELF']);
 ?>
 <!DOCTYPE html>
@@ -11,7 +12,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/tema.js?v=20261207-electric"></script>
+    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
 </head>
 
 <body>
@@ -22,7 +24,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <aside class="sidebar">
 
-        <div class="brand">
+        <a href="menu.php" class="brand" aria-label="Volver al dashboard">
             <div class="brand-icon">
                 <i class="bi bi-heart-pulse-fill"></i>
             </div>
@@ -30,7 +32,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                 <h4>MediCitas</h4>
                 <small>Gestión médica</small>
             </div>
-        </div>
+        </a>
 
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
@@ -114,13 +116,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <i class="bi bi-bell"></i>
                 </button>
 
-                <div class="profile">
-                    <div class="profile-avatar">JF</div>
-                    <div>
-                        <strong>Juan Francisco</strong>
-                        <small>Administrador</small>
-                    </div>
-                </div>
+                <?php require dirname(__DIR__) . '/views/menu_usuario.php'; ?>
 
             </div>
 
@@ -181,11 +177,6 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
                     <select id="filtroEspecialidad" class="form-select">
                         <option value="">Todas las especialidades</option>
-                        <option value="Cardiología">Cardiología</option>
-                        <option value="Pediatría">Pediatría</option>
-                        <option value="Medicina general">Medicina general</option>
-                        <option value="Dermatología">Dermatología</option>
-                        <option value="Ginecología">Ginecología</option>
                     </select>
                 </div>
 
@@ -195,7 +186,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             <div class="table-responsive">
 
-                <table class="table align-middle">
+                <table class="table medicos-table align-middle">
 
                     <thead>
                         <tr>
@@ -227,8 +218,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             <div class="demo-notice mt-4">
                 <i class="bi bi-info-circle"></i>
-                Los registros de esta versión son de demostración.
-                La conexión con MySQL se realizará posteriormente.
+                Los médicos se consultan y guardan en la base de datos.
             </div>
 
         </section>
@@ -277,6 +267,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 type="text"
                                 id="nombres"
                                 class="form-control"
+                                minlength="3"
                                 maxlength="100"
                                 required>
                         </div>
@@ -287,6 +278,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 type="text"
                                 id="apellidos"
                                 class="form-control"
+                                minlength="3"
                                 maxlength="100"
                                 required>
                         </div>
@@ -299,7 +291,10 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 type="text"
                                 id="colegiado"
                                 class="form-control"
-                                maxlength="50">
+                                inputmode="numeric"
+                                pattern="[0-9]{1,5}"
+                                maxlength="5"
+                                autocomplete="off">
                         </div>
 
                         <div class="col-md-6">
@@ -309,11 +304,6 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
                             <select id="especialidad" class="form-select" required>
                                 <option value="">Seleccione una especialidad</option>
-                                <option value="Cardiología">Cardiología</option>
-                                <option value="Pediatría">Pediatría</option>
-                                <option value="Medicina general">Medicina general</option>
-                                <option value="Dermatología">Dermatología</option>
-                                <option value="Ginecología">Ginecología</option>
                             </select>
                         </div>
 
@@ -323,7 +313,11 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 type="tel"
                                 id="telefono"
                                 class="form-control"
-                                maxlength="20">
+                                placeholder="0000-0000"
+                                inputmode="numeric"
+                                pattern="[0-9]{4}-[0-9]{4}"
+                                maxlength="9"
+                                autocomplete="tel">
                         </div>
 
                         <div class="col-md-6">
@@ -334,7 +328,11 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 type="email"
                                 id="correo"
                                 class="form-control"
+                                placeholder="nombre@dominio.com"
                                 maxlength="100">
+                            <small class="form-text">
+                                Escribe el usuario, presiona la barra espaciadora para agregar @ y luego escribe el dominio.
+                            </small>
                         </div>
 
                     </div>
@@ -365,6 +363,35 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 </div>
 
+<div class="modal fade" id="modalConfirmarEliminarMedico" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Eliminar médico</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="mensajeConfirmarEliminarMedico">
+                ¿Deseas eliminar este médico?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmarEliminarMedico">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed top-0 end-0 p-3">
+    <div id="toastMedicos" class="toast text-bg-success border-0" role="status" aria-live="polite" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="mensajeToastMedicos"></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
@@ -376,6 +403,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 let medicos = [];
 
 let medicoEditando = null;
+let medicosCargados = false;
 
 const formulario = document.getElementById("formMedico");
 
@@ -384,6 +412,156 @@ const tabla = document.getElementById("tablaMedicos");
 const buscador = document.getElementById("buscarMedico");
 
 const filtro = document.getElementById("filtroEspecialidad");
+
+const selectEspecialidad = document.getElementById("especialidad");
+const inputNombres = document.getElementById("nombres");
+const inputApellidos = document.getElementById("apellidos");
+const inputColegiado = document.getElementById("colegiado");
+const inputTelefono = document.getElementById("telefono");
+const inputCorreo = document.getElementById("correo");
+
+let medicoPendienteEliminar = null;
+const modalConfirmarEliminar = document.getElementById("modalConfirmarEliminarMedico");
+const botonConfirmarEliminar = document.getElementById("btnConfirmarEliminarMedico");
+
+function actualizarValidacionesMedico() {
+    const validarNombre = (campo) => {
+        const valor = campo.value.trim();
+        if (/\p{N}/u.test(valor)) {
+            campo.setCustomValidity("Este campo no puede contener números.");
+        } else if (valor.length > 0 && valor.length < 3) {
+            campo.setCustomValidity("Debe ingresar al menos 3 caracteres.");
+        } else {
+            campo.setCustomValidity("");
+        }
+    };
+
+    validarNombre(inputNombres);
+    validarNombre(inputApellidos);
+
+    const colegiado = inputColegiado.value.trim();
+    if (colegiado && !/^\d{1,5}$/.test(colegiado)) {
+        inputColegiado.setCustomValidity("El número de colegiado debe tener hasta 5 dígitos.");
+    } else if (colegiado && !medicosCargados) {
+        inputColegiado.setCustomValidity("Espera a que se carguen los registros para validar el colegiado.");
+    } else if (colegiado && medicos.some(medico =>
+        String(medico.colegiado ?? "").trim() === colegiado &&
+        Number(medico.id_medico) !== Number(medicoEditando)
+    )) {
+        inputColegiado.setCustomValidity("El número de colegiado ya está registrado.");
+    } else {
+        inputColegiado.setCustomValidity("");
+    }
+
+    const telefono = inputTelefono.value.trim();
+    inputTelefono.setCustomValidity(
+        telefono && !/^\d{4}-\d{4}$/.test(telefono)
+            ? "El teléfono debe tener el formato 0000-0000."
+            : ""
+    );
+
+    inputCorreo.setCustomValidity(
+        inputCorreo.value.trim() && inputCorreo.validity.typeMismatch
+            ? "Ingresa un correo electrónico válido."
+            : ""
+    );
+}
+
+function aplicarFormatoTelefono() {
+    const digitos = inputTelefono.value.replace(/\D/g, "").slice(0, 8);
+    inputTelefono.value = digitos.length > 4
+        ? `${digitos.slice(0, 4)}-${digitos.slice(4)}`
+        : digitos;
+}
+
+inputNombres.addEventListener("input", actualizarValidacionesMedico);
+inputApellidos.addEventListener("input", actualizarValidacionesMedico);
+inputColegiado.addEventListener("input", () => {
+    inputColegiado.value = inputColegiado.value.replace(/\D/g, "").slice(0, 5);
+    actualizarValidacionesMedico();
+});
+inputTelefono.addEventListener("input", () => {
+    aplicarFormatoTelefono();
+    actualizarValidacionesMedico();
+});
+inputCorreo.addEventListener("input", actualizarValidacionesMedico);
+inputCorreo.addEventListener("keydown", evento => {
+    if (evento.key !== " " && evento.code !== "Space") {
+        return;
+    }
+
+    evento.preventDefault();
+    const valor = inputCorreo.value.trim();
+    if (valor && !valor.includes("@")) {
+        inputCorreo.value = `${valor}@`;
+        actualizarValidacionesMedico();
+    }
+});
+
+function mostrarMensajeMedicos(mensaje, esExito) {
+    const toast = document.getElementById("toastMedicos");
+    document.getElementById("mensajeToastMedicos").textContent = mensaje;
+    toast.classList.remove("text-bg-success", "text-bg-danger");
+    toast.classList.add(esExito ? "text-bg-success" : "text-bg-danger");
+    bootstrap.Toast.getOrCreateInstance(toast, { delay: 3000 }).show();
+}
+
+async function cargarEspecialidades() {
+
+    selectEspecialidad.disabled = true;
+    selectEspecialidad.innerHTML =
+        '<option value="">Cargando especialidades...</option>';
+
+    try {
+        const respuesta = await fetch("especialidades_api.php");
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || resultado.error) {
+            throw new Error(
+                resultado.mensaje || "No se pudieron cargar las especialidades."
+            );
+        }
+
+        if (!Array.isArray(resultado.datos)) {
+            throw new Error("La respuesta de especialidades no tiene un formato válido.");
+        }
+
+        selectEspecialidad.innerHTML =
+            '<option value="">Seleccione una especialidad</option>';
+        filtro.innerHTML =
+            '<option value="">Todas las especialidades</option>';
+
+        resultado.datos.forEach(especialidad => {
+            const nombre = String(especialidad.nombre ?? "").trim();
+
+            if (!nombre) {
+                return;
+            }
+
+            const opcion = document.createElement("option");
+            opcion.value = String(especialidad.id_especialidad);
+            opcion.textContent = nombre;
+            selectEspecialidad.appendChild(opcion);
+
+            const opcionFiltro = document.createElement("option");
+            opcionFiltro.value = nombre;
+            opcionFiltro.textContent = nombre;
+            filtro.appendChild(opcionFiltro);
+        });
+
+        if (selectEspecialidad.options.length === 1) {
+            selectEspecialidad.options[0].textContent =
+                "No hay especialidades registradas";
+            return;
+        }
+
+        selectEspecialidad.disabled = false;
+    } catch (error) {
+        console.error(error);
+        selectEspecialidad.innerHTML =
+            '<option value="">No se pudieron cargar las especialidades</option>';
+    }
+}
 
 
 // ==========================================
@@ -395,6 +573,7 @@ function nuevoMedico() {
     medicoEditando = null;
 
     formulario.reset();
+    actualizarValidacionesMedico();
 
     document.getElementById("tituloModal").textContent =
         "Registrar médico";
@@ -406,70 +585,61 @@ function nuevoMedico() {
 // GUARDAR MÉDICO
 // ==========================================
 
-formulario.addEventListener("submit", function(evento) {
+formulario.addEventListener("submit", async function(evento) {
 
     evento.preventDefault();
+    actualizarValidacionesMedico();
 
     if (!formulario.checkValidity()) {
         formulario.reportValidity();
         return;
     }
 
-    const colegiado = document.getElementById("colegiado").value.trim();
-
-    // Validar colegiado duplicado
-
-    if (colegiado && medicos.some(m =>
-        m.colegiado.toLowerCase() === colegiado.toLowerCase() &&
-        m.id !== medicoEditando
-    )) {
-
-        alert("Este número de colegiado ya está registrado.");
-
-        return;
-
-    }
-
     const medico = {
-
-        id: medicoEditando || Date.now(),
-
+        accion: medicoEditando ? "editar" : "crear",
+        id_medico: medicoEditando,
         nombres: document.getElementById("nombres").value.trim(),
-
         apellidos: document.getElementById("apellidos").value.trim(),
-
-        colegiado: colegiado,
-
-        especialidad: document.getElementById("especialidad").value,
-
+        colegiado: document.getElementById("colegiado").value.trim(),
+        id_especialidad: selectEspecialidad.value,
         telefono: document.getElementById("telefono").value.trim(),
-
         correo: document.getElementById("correo").value.trim()
-
     };
 
-    if (medicoEditando) {
+    const botonGuardar = formulario.querySelector('button[type="submit"]');
+    botonGuardar.disabled = true;
 
-        medicos = medicos.map(m =>
-            m.id === medicoEditando ? medico : m
+    try {
+        const respuesta = await fetch("medicos_api.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(medico)
+        });
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || resultado.error) {
+            throw new Error(resultado.mensaje || "No se pudo guardar el médico.");
+        }
+
+        formulario.reset();
+        medicoEditando = null;
+        actualizarValidacionesMedico();
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById("modalMedico")
+        ).hide();
+        await cargarMedicos();
+        mostrarMensajeMedicos(
+            resultado.mensaje || "Médico guardado correctamente.",
+            true
         );
-
-    } else {
-
-        medicos.push(medico);
-
+    } catch (error) {
+        console.error(error);
+        mostrarMensajeMedicos(error.message, false);
+    } finally {
+        botonGuardar.disabled = false;
     }
-
-    formulario.reset();
-
-    medicoEditando = null;
-
-    bootstrap.Modal.getOrCreateInstance(
-        document.getElementById("modalMedico")
-    ).hide();
-
-    mostrarMedicos();
-
 });
 
 
@@ -516,7 +686,7 @@ function mostrarMedicos() {
 
             (
                 nombre.includes(texto) ||
-                m.colegiado.toLowerCase().includes(texto)
+                String(m.colegiado || "").toLowerCase().includes(texto)
             ) &&
 
             (!especialidad || m.especialidad === especialidad)
@@ -545,10 +715,8 @@ function mostrarMedicos() {
         <tr>
 
             <td>
-                <strong>
-                    ${escaparHTML(m.nombres)}
-                    ${escaparHTML(m.apellidos)}
-                </strong>
+                ${escaparHTML(m.nombres)}
+                ${escaparHTML(m.apellidos)}
             </td>
 
             <td>
@@ -572,7 +740,7 @@ function mostrarMedicos() {
                 <button
                     type="button"
                     class="btn btn-sm btn-outline-primary me-1"
-                    onclick="editarMedico(${m.id})"
+                    onclick="editarMedico(${Number(m.id_medico)})"
                     title="Editar médico">
 
                     <i class="bi bi-pencil"></i>
@@ -582,7 +750,7 @@ function mostrarMedicos() {
                 <button
                     type="button"
                     class="btn btn-sm btn-outline-danger"
-                    onclick="eliminarMedico(${m.id})"
+                    onclick="eliminarMedico(${Number(m.id_medico)})"
                     title="Eliminar médico">
 
                     <i class="bi bi-trash"></i>
@@ -597,6 +765,37 @@ function mostrarMedicos() {
 
 }
 
+async function cargarMedicos() {
+    tabla.innerHTML = `
+        <tr>
+            <td colspan="6" class="text-center py-5">Cargando médicos...</td>
+        </tr>`;
+
+    try {
+        const respuesta = await fetch("medicos_api.php");
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || resultado.error || !Array.isArray(resultado.datos)) {
+            throw new Error(resultado.mensaje || "No se pudieron cargar los médicos.");
+        }
+
+        medicos = resultado.datos;
+        medicosCargados = true;
+        actualizarValidacionesMedico();
+        mostrarMedicos();
+    } catch (error) {
+        console.error(error);
+        medicosCargados = false;
+        actualizarValidacionesMedico();
+        tabla.innerHTML = `
+            <tr>
+                <td colspan="6" class="text-center py-5 text-danger">
+                    ${escaparHTML(error.message)}
+                </td>
+            </tr>`;
+    }
+}
+
 
 // ==========================================
 // EDITAR MÉDICO
@@ -604,11 +803,11 @@ function mostrarMedicos() {
 
 function editarMedico(id) {
 
-    const medico = medicos.find(m => m.id === id);
+    const medico = medicos.find(m => Number(m.id_medico) === Number(id));
 
     if (!medico) return;
 
-    medicoEditando = id;
+    medicoEditando = Number(id);
 
     document.getElementById("nombres").value =
         medico.nombres;
@@ -619,14 +818,15 @@ function editarMedico(id) {
     document.getElementById("colegiado").value =
         medico.colegiado;
 
-    document.getElementById("especialidad").value =
-        medico.especialidad;
+    selectEspecialidad.value = String(medico.id_especialidad);
 
     document.getElementById("telefono").value =
         medico.telefono;
+    aplicarFormatoTelefono();
 
     document.getElementById("correo").value =
         medico.correo;
+    actualizarValidacionesMedico();
 
     document.getElementById("tituloModal").textContent =
         "Editar médico";
@@ -643,15 +843,49 @@ function editarMedico(id) {
 // ==========================================
 
 function eliminarMedico(id) {
+    const medico = medicos.find(item => Number(item.id_medico) === Number(id));
+    if (!medico) return;
 
-    if (!confirm("¿Deseas eliminar este médico?")) {
-        return;
+    medicoPendienteEliminar = Number(id);
+    document.getElementById("mensajeConfirmarEliminarMedico").textContent =
+        `¿Deseas eliminar a ${medico.nombres} ${medico.apellidos}?`;
+    bootstrap.Modal.getOrCreateInstance(modalConfirmarEliminar).show();
+}
+
+async function confirmarEliminarMedico() {
+    if (medicoPendienteEliminar === null) return;
+
+    const id = medicoPendienteEliminar;
+    botonConfirmarEliminar.disabled = true;
+    try {
+        const respuesta = await fetch("medicos_api.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                accion: "eliminar",
+                id_medico: id
+            })
+        });
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || resultado.error) {
+            throw new Error(resultado.mensaje || "No se pudo eliminar el médico.");
+        }
+
+        medicoPendienteEliminar = null;
+        bootstrap.Modal.getOrCreateInstance(modalConfirmarEliminar).hide();
+        await cargarMedicos();
+        mostrarMensajeMedicos(resultado.mensaje || "Médico eliminado correctamente.", true);
+    } catch (error) {
+        console.error(error);
+        medicoPendienteEliminar = null;
+        bootstrap.Modal.getOrCreateInstance(modalConfirmarEliminar).hide();
+        mostrarMensajeMedicos(error.message, false);
+    } finally {
+        botonConfirmarEliminar.disabled = false;
     }
-
-    medicos = medicos.filter(m => m.id !== id);
-
-    mostrarMedicos();
-
 }
 
 
@@ -662,6 +896,10 @@ function eliminarMedico(id) {
 buscador.addEventListener("input", mostrarMedicos);
 
 filtro.addEventListener("change", mostrarMedicos);
+botonConfirmarEliminar.addEventListener("click", confirmarEliminarMedico);
+
+cargarEspecialidades();
+cargarMedicos();
 
 </script>
 

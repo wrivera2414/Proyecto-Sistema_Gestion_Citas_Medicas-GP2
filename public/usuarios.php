@@ -65,35 +65,9 @@ function escapar($valor): string
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/tema.js?v=20261207-electric"></script>
+    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
 </head>
-
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const botonesLogout = document.querySelectorAll('.btn-cerrar-sesion');
-
-    botonesLogout.forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            btn.disabled = true;
-
-            try {
-                const resp = await fetch('logout.php', { method: 'POST' });
-                const data = await resp.json().catch(() => ({}));
-
-                if (resp.ok && !data.error) {
-                    window.location.href = 'login.php';
-                } else {
-                    alert(data.mensaje || 'No se pudo cerrar la sesión.');
-                    btn.disabled = false;
-                }
-            } catch (error) {
-                alert('Error de conexión al cerrar sesión.');
-                btn.disabled = false;
-            }
-        });
-    });
-});
-</script>
 
 <body>
 
@@ -109,57 +83,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 <p>Administración de cuentas y permisos del sistema</p>
             </div>
 
-           <div class="dropdown">
-    <div class="profile"
-         role="button"
-         data-bs-toggle="dropdown"
-         aria-expanded="false"
-         style="cursor: pointer;">
-
-        <div class="profile-avatar">
-            <?= escapar($iniciales) ?>
-        </div>
-
-        <div>
-            <strong><?= escapar($nombreUsuario) ?></strong>
-            <small><?= escapar($rolUsuario) ?></small>
-        </div>
-    </div>
-
-    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
-        <li class="px-3 py-2">
-            <strong><?= escapar($nombreUsuario) ?></strong><br>
-            <small class="text-secondary"><?= escapar($rolUsuario) ?></small>
-        </li>
-
-        <?php if ($correoUsuario !== ''): ?>
-            <li>
-                <span class="dropdown-item-text small text-secondary">
-                    <?= escapar($correoUsuario) ?>
-                </span>
-            </li>
-        <?php endif; ?>
-
-        <li><hr class="dropdown-divider"></li>
-
-        <li><a class="dropdown-item" href="menu.php"><i class="bi bi-grid me-2"></i>Dashboard</a></li>
-        <li><a class="dropdown-item" href="pacientes.php"><i class="bi bi-people me-2"></i>Pacientes</a></li>
-        <li><a class="dropdown-item" href="medicos.php"><i class="bi bi-person-badge me-2"></i>Médicos</a></li>
-        <li><a class="dropdown-item" href="especialidades.php"><i class="bi bi-clipboard2-pulse me-2"></i>Especialidades</a></li>
-        <li><a class="dropdown-item" href="consultas.php"><i class="bi bi-clipboard2-heart me-2"></i>Consultas</a></li>
-        <li><a class="dropdown-item" href="citas.php"><i class="bi bi-calendar-check me-2"></i>Citas médicas</a></li>
-        <li><a class="dropdown-item" href="facturacion.php"><i class="bi bi-receipt me-2"></i>Facturación</a></li>
-
-        <li><hr class="dropdown-divider"></li>
-
-        <li>
-            <button type="button"
-                    class="dropdown-item text-danger btn-cerrar-sesion">
-                <i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión
-            </button>
-        </li>
-    </ul>
-</div>
+            <div class="topbar-actions">
+                <button class="icon-button" type="button" aria-label="Notificaciones">
+                    <i class="bi bi-bell"></i>
+                </button>
+                <?php require dirname(__DIR__) . '/views/menu_usuario.php'; ?>
+            </div>
         </header>
 
         <div class="container-fluid py-4">
@@ -296,9 +225,12 @@ document.addEventListener('DOMContentLoaded', () => {
                                                     <input type="hidden" name="estado"
                                                            value="<?= $u['estado'] === 'activo' ? 'inactivo' : 'activo' ?>">
 
-                                                    <button type="submit"
+                                                    <button type="button"
                                                             class="btn btn-sm <?= $u['estado'] === 'activo' ? 'btn-danger' : 'btn-success' ?>"
-                                                            onclick="return confirm('¿Deseas cambiar el estado de esta cuenta?')">
+                                                            data-estado="<?= $u['estado'] === 'activo' ? 'inactivo' : 'activo' ?>"
+                                                            data-nombre="<?= escapar($u['nombre']) ?>"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#modalConfirmarEstadoUsuario">
                                                         <?= $u['estado'] === 'activo' ? 'Desactivar' : 'Activar' ?>
                                                     </button>
                                                 </form>
@@ -396,6 +328,22 @@ document.addEventListener('DOMContentLoaded', () => {
     </main>
 </div>
 
+<div class="modal fade" id="modalConfirmarEstadoUsuario" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloConfirmarEstadoUsuario">Cambiar estado</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="mensajeConfirmarEstadoUsuario"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn" id="btnConfirmarEstadoUsuario">Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Contenedor de notificaciones -->
 <div class="toast-container position-fixed top-0 end-0 p-3"
      style="z-index: 1100;">
@@ -450,6 +398,41 @@ if (notificacionInicial) {
 
     mostrarNotificacion(mensaje, tipo);
 }
+
+let formularioEstadoPendiente = null;
+const modalEstadoUsuario = document.getElementById('modalConfirmarEstadoUsuario');
+const tituloEstadoUsuario = document.getElementById('tituloConfirmarEstadoUsuario');
+const mensajeEstadoUsuario = document.getElementById('mensajeConfirmarEstadoUsuario');
+const botonConfirmarEstadoUsuario = document.getElementById('btnConfirmarEstadoUsuario');
+
+document.querySelectorAll('[data-bs-target="#modalConfirmarEstadoUsuario"]').forEach((boton) => {
+    boton.addEventListener('click', () => {
+        formularioEstadoPendiente = boton.closest('form');
+        if (!formularioEstadoPendiente) return;
+
+        const activar = boton.dataset.estado === 'activo';
+        const nombre = boton.dataset.nombre;
+        tituloEstadoUsuario.textContent = activar ? 'Activar usuario' : 'Desactivar usuario';
+        mensajeEstadoUsuario.textContent = activar
+            ? `¿Deseas activar la cuenta de ${nombre}?`
+            : `¿Deseas desactivar la cuenta de ${nombre}?`;
+        botonConfirmarEstadoUsuario.textContent = activar ? 'Activar' : 'Desactivar';
+        botonConfirmarEstadoUsuario.classList.remove('btn-primary', 'btn-success', 'btn-danger');
+        botonConfirmarEstadoUsuario.classList.add(activar ? 'btn-success' : 'btn-danger');
+    });
+});
+
+botonConfirmarEstadoUsuario.addEventListener('click', () => {
+    if (!formularioEstadoPendiente) return;
+
+    botonConfirmarEstadoUsuario.disabled = true;
+    formularioEstadoPendiente.requestSubmit();
+});
+
+modalEstadoUsuario.addEventListener('hidden.bs.modal', () => {
+    formularioEstadoPendiente = null;
+    botonConfirmarEstadoUsuario.disabled = false;
+});
 </script>
 
 </body>

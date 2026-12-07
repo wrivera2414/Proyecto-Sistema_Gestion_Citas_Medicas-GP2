@@ -54,7 +54,8 @@ function formatearFecha(?string $fecha): string
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/tema.js?v=20261207-electric"></script>
+    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
 </head>
 <body>
 
@@ -62,7 +63,7 @@ function formatearFecha(?string $fecha): string
 
     <aside class="sidebar">
 
-        <div class="brand">
+        <a href="menu.php" class="brand" aria-label="Volver al dashboard">
             <div class="brand-icon">
                 <i class="bi bi-heart-pulse-fill"></i>
             </div>
@@ -70,7 +71,7 @@ function formatearFecha(?string $fecha): string
                 <h4>MediCitas</h4>
                 <small>Gestión médica</small>
             </div>
-        </div>
+        </a>
 
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
@@ -168,37 +169,7 @@ function formatearFecha(?string $fecha): string
                     <i class="bi bi-bell"></i>
                 </button>
 
-                <div class="dropdown">
-                    <div class="profile"
-                         role="button"
-                         data-bs-toggle="dropdown"
-                         aria-expanded="false"
-                         style="cursor: pointer;">
-                        <div class="profile-avatar"><?= htmlspecialchars($iniciales, ENT_QUOTES, 'UTF-8') ?></div>
-                        <div>
-                            <strong><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?></strong>
-                            <small><?= htmlspecialchars($rolUsuario, ENT_QUOTES, 'UTF-8') ?></small>
-                        </div>
-                    </div>
-
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
-                        <?php if ($correoUsuario !== ''): ?>
-                            <li>
-                                <span class="dropdown-item-text small text-secondary">
-                                    <?= htmlspecialchars($correoUsuario, ENT_QUOTES, 'UTF-8') ?>
-                                </span>
-                            </li>
-                            <li><hr class="dropdown-divider"></li>
-                        <?php endif; ?>
-                        <li>
-                            <button type="button"
-                                    class="dropdown-item text-danger d-flex align-items-center gap-2 btn-cerrar-sesion">
-                                <i class="bi bi-box-arrow-right"></i>
-                                Cerrar sesión
-                            </button>
-                        </li>
-                    </ul>
-                </div>
+                <?php require dirname(__DIR__) . '/views/menu_usuario.php'; ?>
             </div>
         </header>
 
@@ -314,7 +285,11 @@ function formatearFecha(?string $fecha): string
     <td><?= $telefono !== '' ? htmlspecialchars($telefono, ENT_QUOTES, 'UTF-8') : '-' ?></td>
     <td><?= htmlspecialchars($fechaNac, ENT_QUOTES, 'UTF-8') ?></td>
     <td>
-        <span class="badge bg-light text-dark border">
+        <span class="badge <?= match ($sexoInfo['clave']) {
+            'femenino' => 'bg-danger text-white',
+            'masculino' => 'bg-primary text-white',
+            default => 'bg-light text-dark border',
+        } ?>">
             <?= htmlspecialchars($sexoInfo['texto'], ENT_QUOTES, 'UTF-8') ?>
         </span>
     </td>

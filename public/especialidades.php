@@ -13,7 +13,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-<link rel="stylesheet" href="css/estilos.css">
+<script src="js/tema.js?v=20261207-electric"></script>
+<link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
 </head>
 
 
@@ -38,13 +39,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <i class="bi bi-bell"></i>
                 </button>
 
-                <div class="profile">
-                    <div class="profile-avatar">JF</div>
-                    <div>
-                        <strong>Juan Francisco</strong>
-                        <small>Administrador</small>
-                    </div>
-                </div>
+                <?php require dirname(__DIR__) . '/views/menu_usuario.php'; ?>
 
             </div>
 
@@ -101,9 +96,9 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             </div>
 
-            <div class="table-responsive">
+            <div class="table-responsive specialty-table-shell">
 
-                <table class="table align-middle">
+                <table class="table align-middle specialty-table" aria-label="Directorio de especialidades">
 
                     <thead>
                         <tr>
@@ -118,11 +113,12 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <tbody id="tablaEspecialidades">
 
                         <tr>
-                            <td colspan="5" class="text-center py-5">
-                                <i class="bi bi-clipboard2-pulse fs-1 text-secondary"></i>
-                                <p class="mt-2 mb-0">
-                                    Todavía no hay especialidades registradas.
-                                </p>
+                            <td colspan="5" class="specialty-empty-cell">
+                                <div class="specialty-empty-icon">
+                                    <i class="bi bi-clipboard2-pulse"></i>
+                                </div>
+                                <strong>Sin especialidades registradas</strong>
+                                <span>Agrega una especialidad para comenzar el directorio.</span>
                             </td>
                         </tr>
 
@@ -392,11 +388,12 @@ function mostrarEspecialidades() {
     if (especialidades.length === 0) {
         tabla.innerHTML = `
             <tr>
-                <td colspan="5" class="text-center py-5">
-                    <i class="bi bi-clipboard2-pulse fs-1 text-secondary"></i>
-                    <p class="mt-2 mb-0">
-                        Todavía no hay especialidades registradas.
-                    </p>
+                <td colspan="5" class="specialty-empty-cell">
+                    <div class="specialty-empty-icon">
+                        <i class="bi bi-clipboard2-pulse"></i>
+                    </div>
+                    <strong>Sin especialidades registradas</strong>
+                    <span>Agrega una especialidad para comenzar el directorio.</span>
                 </td>
             </tr>`;
         return;
@@ -404,30 +401,49 @@ function mostrarEspecialidades() {
 
     tabla.innerHTML = especialidades.map(e => `
         <tr>
-            <td><strong>${escaparHTML(e.nombre)}</strong></td>
-            <td>${escaparHTML(e.descripcion || "Sin descripción")}</td>
-            <td>${escaparHTML(e.duracion)} minutos</td>
             <td>
-                <span class="badge ${e.estado === "Activa" ? "bg-success" : "bg-secondary"}">
+                <div class="specialty-name">
+                    <span class="specialty-icon"><i class="bi bi-clipboard2-pulse"></i></span>
+                    <strong>${escaparHTML(e.nombre)}</strong>
+                </div>
+            </td>
+            <td>
+                <span class="specialty-description" title="${escaparHTML(e.descripcion || "Sin descripción")}">
+                    ${escaparHTML(e.descripcion || "Sin descripción")}
+                </span>
+            </td>
+            <td>
+                <span class="specialty-duration">
+                    <i class="bi bi-clock"></i>
+                    ${escaparHTML(e.duracion)} min
+                </span>
+            </td>
+            <td>
+                <span class="specialty-status ${e.estado === "Activa" ? "is-active" : "is-inactive"}">
+                    <span class="specialty-status-dot"></span>
                     ${escaparHTML(e.estado)}
                 </span>
             </td>
             <td>
-                <button
-                    type="button"
-                    class="btn btn-sm btn-outline-primary me-1"
-                    onclick="editarEspecialidad(${Number(e.id_especialidad)})"
-                    title="Editar">
-                    <i class="bi bi-pencil"></i>
-                </button>
+                <div class="specialty-actions">
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-primary specialty-action"
+                        onclick="editarEspecialidad(${Number(e.id_especialidad)})"
+                        title="Editar"
+                        aria-label="Editar ${escaparHTML(e.nombre)}">
+                        <i class="bi bi-pencil"></i>
+                    </button>
 
-                <button
-                    type="button"
-                    class="btn btn-sm ${e.estado === "Activa" ? "btn-outline-danger" : "btn-outline-success"}"
-                    onclick="cambiarEstado(${Number(e.id_especialidad)}, '${e.estado === "Activa" ? "Inactiva" : "Activa"}')"
-                    title="${e.estado === "Activa" ? "Desactivar" : "Activar"}">
-                    <i class="bi ${e.estado === "Activa" ? "bi-toggle-off" : "bi-toggle-on"}"></i>
-                </button>
+                    <button
+                        type="button"
+                        class="btn btn-sm ${e.estado === "Activa" ? "btn-outline-danger" : "btn-outline-success"} specialty-action"
+                        onclick="cambiarEstado(${Number(e.id_especialidad)}, '${e.estado === "Activa" ? "Inactiva" : "Activa"}')"
+                        title="${e.estado === "Activa" ? "Desactivar" : "Activar"}"
+                        aria-label="${e.estado === "Activa" ? "Desactivar" : "Activar"} ${escaparHTML(e.nombre)}">
+                        <i class="bi ${e.estado === "Activa" ? "bi-toggle-off" : "bi-toggle-on"}"></i>
+                    </button>
+                </div>
             </td>
         </tr>
     `).join("");

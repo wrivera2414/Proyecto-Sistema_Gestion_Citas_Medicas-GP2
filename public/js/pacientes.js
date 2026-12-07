@@ -307,29 +307,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  document.querySelectorAll('.btn-cerrar-sesion').forEach((boton) => {
-    boton.addEventListener('click', async () => {
-      boton.disabled = true;
-      try {
-        const respuesta = await fetch('logout.php', { method: 'POST' });
-        let datos;
-        try {
-          datos = await respuesta.json();
-        } catch (error) {
-          throw new Error('El servidor devolvió una respuesta inválida al cerrar sesión.');
-        }
-        if (!respuesta.ok || datos.error) {
-          throw new Error(datos.mensaje || 'No se pudo cerrar la sesión.');
-        }
-        window.location.href = 'login.php';
-      } catch (error) {
-        console.error(error);
-        mostrarAviso(error.message || 'No se pudo conectar con el servidor para cerrar sesión.');
-        boton.disabled = false;
-      }
-    });
-  });
-
   function cargarDatosEnModal(idPaciente, fila) {
     document.getElementById('edit_id_paciente').value = idPaciente || '';
     const identidad = fila.dataset.identidad || '';

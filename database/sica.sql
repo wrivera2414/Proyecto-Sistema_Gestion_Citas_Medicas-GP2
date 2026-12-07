@@ -95,6 +95,7 @@ CREATE TABLE `horarios` (
   `id_horario` int(11) NOT NULL,
   `id_medico` int(11) NOT NULL,
   `dia_semana` varchar(20) NOT NULL,
+  `fecha_atencion` date DEFAULT NULL,
   `hora_inicio` time NOT NULL,
   `hora_fin` time NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

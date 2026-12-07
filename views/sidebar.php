@@ -1,6 +1,6 @@
 <aside class="sidebar">
 
-        <div class="brand">
+        <a href="menu.php" class="brand" aria-label="Volver al dashboard">
             <div class="brand-icon">
                 <i class="bi bi-heart-pulse-fill"></i>
             </div>
@@ -8,7 +8,7 @@
                 <h4>MediCitas</h4>
                 <small>Gestión médica</small>
             </div>
-        </div>
+        </a>
 
         <div class="menu-label">MENÚ PRINCIPAL</div>
 

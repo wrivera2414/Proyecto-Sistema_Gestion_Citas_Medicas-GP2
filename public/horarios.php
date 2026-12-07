@@ -1,5 +1,8 @@
 
 <?php
+require_once dirname(__DIR__) . '/views/sesion.php';
+exigirAdministrador();
+
 $paginaActual = basename($_SERVER['PHP_SELF']);
 ?>
 <!DOCTYPE html>
@@ -11,7 +14,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/tema.js?v=20261207-electric"></script>
+    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
 
     <style>
         .schedule-stat {
@@ -89,7 +93,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <aside class="sidebar">
 
-        <div class="brand">
+        <a href="menu.php" class="brand" aria-label="Volver al dashboard">
             <div class="brand-icon">
                 <i class="bi bi-heart-pulse-fill"></i>
             </div>
@@ -97,7 +101,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                 <h4>MediCitas</h4>
                 <small>Gestión médica</small>
             </div>
-        </div>
+        </a>
 
         <div class="menu-label">MENÚ PRINCIPAL</div>
 
@@ -180,13 +184,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <i class="bi bi-bell"></i>
                 </button>
 
-                <div class="profile">
-                    <div class="profile-avatar">JF</div>
-                    <div>
-                        <strong>Juan Francisco</strong>
-                        <small>Administrador</small>
-                    </div>
-                </div>
+                <?php require dirname(__DIR__) . '/views/menu_usuario.php'; ?>
 
             </div>
 
@@ -264,7 +262,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                         type="search"
                         id="buscarHorario"
                         class="form-control"
-                        placeholder="Ingrese el ID del médico">
+                        placeholder="Buscar por nombre, especialidad o colegiado">
                 </div>
 
                 <div class="col-md-6">
@@ -296,6 +294,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                         <tr>
                             <th>ID</th>
                             <th>MÉDICO</th>
+                            <th>FECHA DE ATENCIÓN</th>
                             <th>DÍA</th>
                             <th>HORA DE INICIO</th>
                             <th>HORA DE FINALIZACIÓN</th>
@@ -307,7 +306,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <tbody id="tablaHorarios">
 
                         <tr>
-                            <td colspan="7">
+                            <td colspan="8">
                                 <div class="schedule-empty">
                                     <i class="bi bi-calendar2-week"></i>
                                     <p class="mt-2 mb-0">
@@ -325,8 +324,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             <div class="schedule-info mt-3">
                 <i class="bi bi-info-circle"></i>
-                Los horarios permiten definir la disponibilidad semanal de cada médico.
-                Los registros de esta versión son temporales.
+                Deja la fecha vacía para definir una disponibilidad semanal recurrente.
+                Si eliges una fecha, el horario se registrará solo para ese día.
             </div>
 
         </section>
@@ -376,19 +375,15 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                         <div class="col-md-6">
 
                             <label for="idMedico" class="form-label">
-                                ID del médico *
+                                Médico *
                             </label>
 
-                            <input
-                                type="number"
-                                id="idMedico"
-                                class="form-control"
-                                min="1"
-                                required
-                                placeholder="Ingrese el ID del médico">
+                            <select id="idMedico" class="form-select" required disabled>
+                                <option value="">Cargando médicos...</option>
+                            </select>
 
                             <small class="text-muted">
-                                Utiliza el identificador del médico registrado.
+                                Selecciona por nombre; el identificador se asigna automáticamente.
                             </small>
 
                         </div>
@@ -409,6 +404,23 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 <option value="Sábado">Sábado</option>
                                 <option value="Domingo">Domingo</option>
                             </select>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label for="fechaAtencion" class="form-label">
+                                Fecha de atención
+                            </label>
+
+                            <input
+                                type="date"
+                                id="fechaAtencion"
+                                class="form-control">
+
+                            <small class="text-muted">
+                                Opcional. Solo se permiten fechas desde hoy hasta el final del año actual.
+                            </small>
 
                         </div>
 
@@ -445,7 +457,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                     <div class="schedule-info mt-4">
                         <i class="bi bi-exclamation-circle"></i>
                         La hora de finalización debe ser posterior a la hora de inicio.
-                        No se permiten horarios superpuestos para el mismo médico y día.
+                        No se permiten horarios superpuestos para el mismo médico y fecha.
                     </div>
 
                 </div>
@@ -474,157 +486,335 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 </div>
 
+<div
+    class="modal fade"
+    id="modalConfirmarEliminarHorario"
+    tabindex="-1"
+    aria-labelledby="tituloConfirmarEliminarHorario"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloConfirmarEliminarHorario">
+                    Eliminar horario
+                </h5>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Cerrar">
+                </button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-1">¿Deseas eliminar este horario médico?</p>
+                <small class="text-muted" id="referenciaHorarioEliminar"></small>
+            </div>
+            <div class="modal-footer">
+                <button
+                    type="button"
+                    class="btn btn-light"
+                    data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-danger"
+                    id="btnConfirmarEliminarHorario"
+                    onclick="confirmarEliminarHorario()">
+                    <i class="bi bi-trash"></i>
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed top-0 end-0 p-3">
+    <div
+        id="toastHorarios"
+        class="toast text-bg-success border-0"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="mensajeToastHorarios"></div>
+            <button
+                type="button"
+                class="btn-close btn-close-white me-2 m-auto"
+                data-bs-dismiss="toast"
+                aria-label="Cerrar">
+            </button>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
 
-// ==========================================
-// DATOS TEMPORALES
-// ==========================================
-
 let horarios = [];
-
+let medicosDisponibles = [];
 let horarioEditando = null;
+let horarioPendienteEliminar = null;
 
 const formulario = document.getElementById("formHorario");
-
 const tabla = document.getElementById("tablaHorarios");
-
 const buscador = document.getElementById("buscarHorario");
-
 const filtroDia = document.getElementById("filtroDia");
+const selectMedico = document.getElementById("idMedico");
+const selectDia = document.getElementById("diaSemana");
+const inputFecha = document.getElementById("fechaAtencion");
+const modalConfirmarEliminar = document.getElementById("modalConfirmarEliminarHorario");
+const botonConfirmarEliminar = document.getElementById("btnConfirmarEliminarHorario");
 
-// ==========================================
-// NUEVO HORARIO
-// ==========================================
+function actualizarRangoFecha() {
+    const hoy = new Date();
+    const año = hoy.getFullYear();
+    const fechaMinima = [
+        año,
+        String(hoy.getMonth() + 1).padStart(2, "0"),
+        String(hoy.getDate()).padStart(2, "0")
+    ].join("-");
+
+    inputFecha.min = fechaMinima;
+    inputFecha.max = `${año}-12-31`;
+}
+
+function validarFechaAtencion() {
+    actualizarRangoFecha();
+
+    if (!inputFecha.value) {
+        inputFecha.setCustomValidity("");
+        return;
+    }
+
+    if (inputFecha.value < inputFecha.min) {
+        inputFecha.setCustomValidity("La fecha de atención no puede ser anterior a hoy.");
+    } else if (inputFecha.value > inputFecha.max) {
+        inputFecha.setCustomValidity("La fecha de atención no puede superar el año actual.");
+    } else {
+        inputFecha.setCustomValidity("");
+    }
+}
+
+function mostrarMensajeHorario(mensaje, eliminado = false) {
+    const toast = document.getElementById("toastHorarios");
+    document.getElementById("mensajeToastHorarios").textContent = mensaje;
+    toast.classList.remove("text-bg-success", "text-bg-danger");
+    toast.classList.add(eliminado ? "text-bg-danger" : "text-bg-success");
+    bootstrap.Toast.getOrCreateInstance(toast, { delay: 3000 }).show();
+}
+
+async function leerRespuesta(respuesta) {
+    let resultado;
+
+    try {
+        resultado = await respuesta.json();
+    } catch (error) {
+        throw new Error("El servidor devolvió una respuesta no válida.");
+    }
+
+    if (!respuesta.ok || resultado.error) {
+        throw new Error(resultado.mensaje || "No se pudo completar la operación.");
+    }
+
+    return resultado;
+}
+
+async function cargarMedicos() {
+    selectMedico.disabled = true;
+
+    try {
+        const respuesta = await fetch("medicos_api.php");
+        const resultado = await leerRespuesta(respuesta);
+
+        if (!Array.isArray(resultado.datos)) {
+            throw new Error("La lista de médicos recibida no es válida.");
+        }
+
+        medicosDisponibles = resultado.datos;
+        selectMedico.innerHTML = '<option value="">Selecciona un médico</option>';
+
+        medicosDisponibles.forEach(medico => {
+            const opcion = document.createElement("option");
+            const nombre = `${medico.nombres} ${medico.apellidos}`.trim();
+            const especialidad = String(medico.especialidad || "Sin especialidad");
+            const colegiado = medico.colegiado
+                ? ` · Colegiado ${medico.colegiado}`
+                : "";
+
+            opcion.value = String(medico.id_medico);
+            opcion.textContent = `${nombre} — ${especialidad}${colegiado}`;
+            selectMedico.appendChild(opcion);
+        });
+
+        if (medicosDisponibles.length === 0) {
+            selectMedico.options[0].textContent = "No hay médicos registrados";
+            mostrarHorarios();
+            return;
+        }
+
+        selectMedico.disabled = false;
+        mostrarHorarios();
+    } catch (error) {
+        console.error(error);
+        selectMedico.replaceChildren(new Option(
+            error.message || "No se pudieron cargar los médicos.",
+            ""
+        ));
+        mostrarHorarios();
+    }
+}
+
+async function cargarHorarios() {
+    tabla.innerHTML = `
+        <tr>
+            <td colspan="8" class="text-center py-4">Cargando horarios...</td>
+        </tr>`;
+
+    try {
+        const respuesta = await fetch("horarios_api.php");
+        const resultado = await leerRespuesta(respuesta);
+
+        if (!Array.isArray(resultado.datos)) {
+            throw new Error("La lista de horarios recibida no es válida.");
+        }
+
+        horarios = resultado.datos.map(item => ({
+            id: Number(item.id_horario),
+            idMedico: Number(item.id_medico),
+            dia: item.dia_semana,
+            fechaAtencion: item.fecha_atencion || "",
+            horaInicio: String(item.hora_inicio).slice(0, 5),
+            horaFin: String(item.hora_fin).slice(0, 5)
+        }));
+        mostrarHorarios();
+    } catch (error) {
+        console.error(error);
+        horarios = [];
+        mostrarHorarios(error.message || "No se pudieron cargar los horarios.");
+    }
+}
+
+function actualizarDiaPorFecha() {
+    if (!inputFecha.value) {
+        selectDia.disabled = false;
+        return;
+    }
+
+    const [anio, mes, dia] = inputFecha.value.split("-").map(Number);
+    const indiceDia = new Date(anio, mes - 1, dia).getDay();
+    const dias = [
+        "Domingo",
+        "Lunes",
+        "Martes",
+        "Miércoles",
+        "Jueves",
+        "Viernes",
+        "Sábado"
+    ];
+
+    selectDia.value = dias[indiceDia];
+    selectDia.disabled = true;
+}
 
 function nuevoHorario() {
-
     horarioEditando = null;
-
     formulario.reset();
-
+    validarFechaAtencion();
+    actualizarDiaPorFecha();
     document.getElementById("tituloModalHorario").textContent =
         "Registrar horario médico";
-
 }
 
-// ==========================================
-// GENERAR ID
-// ==========================================
-
-function siguienteId() {
-
-    if (horarios.length === 0) return 1;
-
-    return Math.max(...horarios.map(h => h.id)) + 1;
-
-}
-
-// ==========================================
-// GUARDAR HORARIO
-// ==========================================
-
-formulario.addEventListener("submit", function(evento) {
-
+formulario.addEventListener("submit", async function(evento) {
     evento.preventDefault();
+    validarFechaAtencion();
 
     if (!formulario.checkValidity()) {
         formulario.reportValidity();
         return;
     }
 
-    const idMedico = Number(
-        document.getElementById("idMedico").value
-    );
-
-    const dia = document.getElementById("diaSemana").value;
-
+    const idMedico = Number(selectMedico.value);
+    const dia = selectDia.value;
     const horaInicio = document.getElementById("horaInicio").value;
-
     const horaFin = document.getElementById("horaFin").value;
+    const fechaAtencion = inputFecha.value || null;
 
-    if (horaFin <= horaInicio) {
-
-        alert("La hora de finalización debe ser posterior a la hora de inicio.");
-
+    if (!Number.isInteger(idMedico) || idMedico <= 0) {
+        alert("Selecciona un médico registrado.");
         return;
-
     }
 
-    // Validar que no existan horarios superpuestos
-    // para el mismo médico y día.
+    if (horaFin <= horaInicio) {
+        alert("La hora de finalización debe ser posterior a la hora de inicio.");
+        return;
+    }
 
     const existeConflicto = horarios.some(h => {
-
-        if (h.id === horarioEditando) return false;
-
-        if (h.idMedico !== idMedico || h.dia !== dia) {
+        if (h.id === horarioEditando || h.idMedico !== idMedico || h.dia !== dia) {
             return false;
         }
 
-        return horaInicio < h.horaFin && horaFin > h.horaInicio;
+        const fechasCompatibles =
+            !fechaAtencion || !h.fechaAtencion || h.fechaAtencion === fechaAtencion;
 
+        return fechasCompatibles
+            && horaInicio < h.horaFin
+            && horaFin > h.horaInicio;
     });
 
     if (existeConflicto) {
-
-        alert(
-            "Este médico ya tiene un horario registrado que se superpone con ese intervalo."
-        );
-
+        alert("Este médico ya tiene un horario superpuesto para ese día y fecha.");
         return;
-
     }
 
-    const horario = {
+    const botonGuardar = formulario.querySelector('button[type="submit"]');
+    botonGuardar.disabled = true;
 
-        id: horarioEditando || siguienteId(),
-
-        idMedico: idMedico,
-
-        dia: dia,
-
-        horaInicio: horaInicio,
-
-        horaFin: horaFin
-
-    };
-
-    if (horarioEditando) {
-
-        horarios = horarios.map(h =>
-            h.id === horarioEditando ? horario : h
+    try {
+        const accion = horarioEditando ? "editar" : "crear";
+        const respuesta = await fetch("horarios_api.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                accion: accion,
+                id_horario: horarioEditando,
+                id_medico: idMedico,
+                dia_semana: dia,
+                fecha_atencion: fechaAtencion,
+                hora_inicio: horaInicio,
+                hora_fin: horaFin
+            })
+        });
+        const resultado = await leerRespuesta(respuesta);
+        await cargarHorarios();
+        formulario.reset();
+        actualizarDiaPorFecha();
+        horarioEditando = null;
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById("modalHorario")
+        ).hide();
+        mostrarMensajeHorario(
+            resultado.mensaje || (
+                accion === "editar"
+                    ? "Horario actualizado correctamente."
+                    : "Horario guardado correctamente."
+            )
         );
-
-    } else {
-
-        horarios.push(horario);
-
+    } catch (error) {
+        alert(error.message || "No se pudo guardar el horario.");
+    } finally {
+        botonGuardar.disabled = false;
     }
-
-    formulario.reset();
-
-    horarioEditando = null;
-
-    bootstrap.Modal.getOrCreateInstance(
-        document.getElementById("modalHorario")
-    ).hide();
-
-    mostrarHorarios();
-
 });
 
-// ==========================================
-// FORMATO DE HORA
-// ==========================================
-
 function formatoHora(hora) {
-
     const [horas, minutos] = hora.split(":");
-
     const fecha = new Date();
-
     fecha.setHours(Number(horas), Number(minutos));
 
     return fecha.toLocaleTimeString("es-HN", {
@@ -632,41 +822,29 @@ function formatoHora(hora) {
         minute: "2-digit",
         hour12: true
     });
-
 }
 
-// ==========================================
-// DURACIÓN DEL HORARIO
-// ==========================================
+function formatoFecha(fecha) {
+    if (!fecha) return "Recurrente";
+
+    const [anio, mes, dia] = fecha.split("-");
+    return `${dia}/${mes}/${anio}`;
+}
 
 function calcularDuracion(inicio, fin) {
-
     const [h1, m1] = inicio.split(":").map(Number);
-
     const [h2, m2] = fin.split(":").map(Number);
-
     const minutos = (h2 * 60 + m2) - (h1 * 60 + m1);
-
     const horas = Math.floor(minutos / 60);
-
     const resto = minutos % 60;
 
     if (resto === 0) return horas + " h";
-
     if (horas === 0) return resto + " min";
-
     return horas + " h " + resto + " min";
-
 }
 
-// ==========================================
-// ESCAPAR TEXTO
-// ==========================================
-
 function escaparHTML(valor) {
-
     return String(valor).replace(/[&<>"']/g, function(caracter) {
-
         return {
             "&": "&amp;",
             "<": "&lt;",
@@ -674,33 +852,26 @@ function escaparHTML(valor) {
             '"': "&quot;",
             "'": "&#039;"
         }[caracter];
-
     });
-
 }
 
-// ==========================================
-// MOSTRAR HORARIOS
-// ==========================================
-
-function mostrarHorarios() {
-
-    const texto = buscador.value.trim();
-
+function mostrarHorarios(errorCarga = "") {
+    const texto = buscador.value.trim().toLowerCase();
     const diaSeleccionado = filtroDia.value;
-
     const resultados = horarios.filter(h => {
-
-        const coincideMedico =
-            !texto || String(h.idMedico).includes(texto);
-
-        const coincideDia =
-            !diaSeleccionado || h.dia === diaSeleccionado;
+        const medico = medicosDisponibles.find(
+            item => Number(item.id_medico) === h.idMedico
+        );
+        const datosMedico = medico
+            ? `${medico.nombres} ${medico.apellidos} ${medico.especialidad} ${medico.colegiado || ""} ${h.idMedico}`
+            : String(h.idMedico);
+        const coincideMedico = !texto
+            || datosMedico.toLowerCase().includes(texto)
+            || formatoFecha(h.fechaAtencion).toLowerCase().includes(texto);
+        const coincideDia = !diaSeleccionado || h.dia === diaSeleccionado;
 
         return coincideMedico && coincideDia;
-
     }).sort((a, b) => {
-
         const ordenDias = [
             "Lunes",
             "Martes",
@@ -710,186 +881,166 @@ function mostrarHorarios() {
             "Sábado",
             "Domingo"
         ];
-
-        const diferencia =
-            ordenDias.indexOf(a.dia) - ordenDias.indexOf(b.dia);
+        const diferencia = ordenDias.indexOf(a.dia) - ordenDias.indexOf(b.dia);
 
         if (diferencia !== 0) return diferencia;
+        if (a.fechaAtencion !== b.fechaAtencion) {
+            return a.fechaAtencion.localeCompare(b.fechaAtencion);
+        }
 
         return a.horaInicio.localeCompare(b.horaInicio);
-
     });
 
-    // Indicadores
-
-    document.getElementById("totalHorarios").textContent =
-        horarios.length;
-
-    const medicosUnicos = new Set(
-        horarios.map(h => h.idMedico)
-    );
-
+    document.getElementById("totalHorarios").textContent = horarios.length;
     document.getElementById("totalMedicos").textContent =
-        medicosUnicos.size;
+        new Set(horarios.map(h => h.idMedico)).size;
 
-    const minutosTotales = horarios.reduce((total, h) => {
-
-        const [h1, m1] = h.horaInicio.split(":").map(Number);
-
-        const [h2, m2] = h.horaFin.split(":").map(Number);
-
-        return total + ((h2 * 60 + m2) - (h1 * 60 + m1));
-
-    }, 0);
+    const minutosTotales = horarios
+        .filter(h => !h.fechaAtencion)
+        .reduce((total, h) => {
+            const [h1, m1] = h.horaInicio.split(":").map(Number);
+            const [h2, m2] = h.horaFin.split(":").map(Number);
+            return total + ((h2 * 60 + m2) - (h1 * 60 + m1));
+        }, 0);
 
     document.getElementById("totalHoras").textContent =
         (minutosTotales / 60).toLocaleString("es-HN", {
             maximumFractionDigits: 1
         }) + " h";
 
-    // Tabla
-
     if (resultados.length === 0) {
-
+        const mensaje = errorCarga || "No se encontraron horarios.";
         tabla.innerHTML = `
             <tr>
-                <td colspan="7">
+                <td colspan="8">
                     <div class="schedule-empty">
                         <i class="bi bi-calendar2-week"></i>
-                        <p class="mt-2 mb-0">
-                            No se encontraron horarios.
-                        </p>
+                        <p class="mt-2 mb-0">${escaparHTML(mensaje)}</p>
                     </div>
                 </td>
-            </tr>
-        `;
-
+            </tr>`;
         return;
-
     }
 
     tabla.innerHTML = resultados.map(h => `
-
         <tr>
-
+            <td><strong>#${h.id}</strong></td>
+            <td>${escaparHTML(obtenerNombreMedico(h.idMedico))}</td>
+            <td>${escaparHTML(formatoFecha(h.fechaAtencion))}</td>
             <td>
-                <strong>#${h.id}</strong>
+                <span class="day-badge">${escaparHTML(h.dia)}</span>
             </td>
-
+            <td class="schedule-time">${formatoHora(h.horaInicio)}</td>
+            <td class="schedule-time">${formatoHora(h.horaFin)}</td>
+            <td>${calcularDuracion(h.horaInicio, h.horaFin)}</td>
             <td>
-                Médico #${h.idMedico}
-            </td>
-
-            <td>
-                <span class="day-badge">
-                    ${escaparHTML(h.dia)}
-                </span>
-            </td>
-
-            <td class="schedule-time">
-                ${formatoHora(h.horaInicio)}
-            </td>
-
-            <td class="schedule-time">
-                ${formatoHora(h.horaFin)}
-            </td>
-
-            <td>
-                ${calcularDuracion(h.horaInicio, h.horaFin)}
-            </td>
-
-            <td>
-
                 <button
                     type="button"
                     class="btn btn-sm btn-outline-primary me-1"
                     onclick="editarHorario(${h.id})"
                     title="Editar">
-
                     <i class="bi bi-pencil"></i>
-
                 </button>
-
                 <button
                     type="button"
                     class="btn btn-sm btn-outline-danger"
                     onclick="eliminarHorario(${h.id})"
                     title="Eliminar">
-
                     <i class="bi bi-trash"></i>
-
                 </button>
-
             </td>
-
         </tr>
-
     `).join("");
-
 }
 
-// ==========================================
-// EDITAR HORARIO
-// ==========================================
+function obtenerNombreMedico(idMedico) {
+    const medico = medicosDisponibles.find(
+        item => Number(item.id_medico) === Number(idMedico)
+    );
+
+    if (!medico) return `Médico #${idMedico}`;
+    return `${medico.nombres} ${medico.apellidos} — ${medico.especialidad}`;
+}
 
 function editarHorario(id) {
-
-    const horario = horarios.find(h => h.id === id);
-
+    const horario = horarios.find(h => h.id === Number(id));
     if (!horario) return;
 
-    horarioEditando = id;
-
-    document.getElementById("idMedico").value =
-        horario.idMedico;
-
-    document.getElementById("diaSemana").value =
-        horario.dia;
-
-    document.getElementById("horaInicio").value =
-        horario.horaInicio;
-
-    document.getElementById("horaFin").value =
-        horario.horaFin;
-
+    horarioEditando = horario.id;
+    selectMedico.value = String(horario.idMedico);
+    selectDia.value = horario.dia;
+    inputFecha.value = horario.fechaAtencion;
+    validarFechaAtencion();
+    actualizarDiaPorFecha();
+    document.getElementById("horaInicio").value = horario.horaInicio;
+    document.getElementById("horaFin").value = horario.horaFin;
     document.getElementById("tituloModalHorario").textContent =
         "Editar horario #" + horario.id;
 
     bootstrap.Modal.getOrCreateInstance(
         document.getElementById("modalHorario")
     ).show();
-
 }
-
-// ==========================================
-// ELIMINAR HORARIO
-// ==========================================
 
 function eliminarHorario(id) {
+    const horario = horarios.find(item => item.id === Number(id));
+    if (!horario) return;
 
-    if (!confirm("¿Deseas eliminar este horario médico?")) {
-        return;
-    }
-
-    horarios = horarios.filter(h => h.id !== id);
-
-    mostrarHorarios();
-
+    horarioPendienteEliminar = horario.id;
+    document.getElementById("referenciaHorarioEliminar").textContent =
+        `Horario #${horario.id} — ${obtenerNombreMedico(horario.idMedico)}`;
+    bootstrap.Modal.getOrCreateInstance(modalConfirmarEliminar).show();
 }
 
-// ==========================================
-// EVENTOS
-// ==========================================
+async function confirmarEliminarHorario() {
+    if (horarioPendienteEliminar === null) return;
 
-buscador.addEventListener("input", mostrarHorarios);
+    const id = horarioPendienteEliminar;
+    botonConfirmarEliminar.disabled = true;
+    try {
+        const respuesta = await fetch("horarios_api.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                accion: "eliminar",
+                id_horario: id
+            })
+        });
+        const resultado = await leerRespuesta(respuesta);
+        horarioPendienteEliminar = null;
+        bootstrap.Modal.getOrCreateInstance(modalConfirmarEliminar).hide();
+        mostrarMensajeHorario(
+            resultado.mensaje || "Horario eliminado correctamente.",
+            true
+        );
+        await cargarHorarios();
+    } catch (error) {
+        mostrarMensajeHorario(
+            error.message || "No se pudo eliminar el horario.",
+            true
+        );
+    } finally {
+        botonConfirmarEliminar.disabled = false;
+    }
+}
 
-filtroDia.addEventListener("change", mostrarHorarios);
+modalConfirmarEliminar.addEventListener("hidden.bs.modal", () => {
+    horarioPendienteEliminar = null;
+});
 
-// ==========================================
-// INICIALIZAR
-// ==========================================
+inputFecha.addEventListener("change", () => {
+    validarFechaAtencion();
+    actualizarDiaPorFecha();
+});
+buscador.addEventListener("input", () => mostrarHorarios());
+filtroDia.addEventListener("change", () => mostrarHorarios());
 
+validarFechaAtencion();
 mostrarHorarios();
+cargarMedicos();
+cargarHorarios();
 
 </script>
 
