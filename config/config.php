@@ -7,12 +7,30 @@ declare(strict_types=1);
  */
 
 // -----------------------------------------------------------------------------
+// Cargar configuración local (no versionada en Git) si existe
+// -----------------------------------------------------------------------------
+$localConfigFile = __DIR__ . '/config.local.php';
+if (is_file($localConfigFile)) {
+  require_once $localConfigFile;
+}
+
+// -----------------------------------------------------------------------------
 // Constantes generales y URLs del proyecto
 // -----------------------------------------------------------------------------
 defined('APP_NAME') || define('APP_NAME', 'Sistema de Gestión de Citas Médicas');
 defined('BASE_PATH') || define('BASE_PATH', dirname(__DIR__));
 defined('BASE_URL') || define('BASE_URL', 'http://localhost/Proyecto-Sistema_Gestion_Citas_Medicas-GP2');
 defined('PUBLIC_URL') || define('PUBLIC_URL', BASE_URL . '/public');
+
+/**
+ * Obtiene una instancia compartida de PDO conectada a la base de datos.
+ */
+function getDbConnection(): PDO
+{
+  require_once __DIR__ . '/database.php';
+
+  return Database::getConnection();
+}
 
 // -----------------------------------------------------------------------------
 // Zona horaria

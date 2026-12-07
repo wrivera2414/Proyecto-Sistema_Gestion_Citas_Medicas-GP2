@@ -23,10 +23,7 @@ class EspecialidadController
     {
         $nombre = trim((string)($datos['nombre'] ?? ''));
         $descripcion = trim((string)($datos['descripcion'] ?? ''));
-        $duracion = filter_var(
-            $datos['duracion'] ?? null,
-            FILTER_VALIDATE_INT
-        );
+        $duracion = $this->obtenerDuracion($datos);
 
         $error = $this->validar($nombre, $descripcion, $duracion);
 
@@ -65,10 +62,7 @@ class EspecialidadController
 
         $nombre = trim((string)($datos['nombre'] ?? ''));
         $descripcion = trim((string)($datos['descripcion'] ?? ''));
-        $duracion = filter_var(
-            $datos['duracion'] ?? null,
-            FILTER_VALIDATE_INT
-        );
+        $duracion = $this->obtenerDuracion($datos);
 
         $error = $this->validar($nombre, $descripcion, $duracion);
 
@@ -152,5 +146,18 @@ class EspecialidadController
         }
 
         return null;
+    }
+
+    private function obtenerDuracion(array $datos): int|false
+    {
+        $valor = $datos['duracion'] ?? null;
+
+        if (!is_string($valor) && !is_int($valor)) {
+            return false;
+        }
+
+        $duracion = filter_var($valor, FILTER_VALIDATE_INT);
+
+        return is_int($duracion) ? $duracion : false;
     }
 }

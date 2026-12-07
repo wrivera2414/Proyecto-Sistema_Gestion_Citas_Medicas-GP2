@@ -1,7 +1,7 @@
 
 <?php
 
-require_once __DIR__ . '/../database/database.php';
+require_once __DIR__ . '/../config/database.php';
 
 class RolesController {
 //prueba
@@ -9,8 +9,7 @@ class RolesController {
     private $conn;
 
     public function __construct() {
-        $database = new Database();
-        $this->conn = $database->conectar();
+        $this->conn = Database::getConnection();
     }
 
     // Obtener todos los roles

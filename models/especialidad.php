@@ -18,8 +18,9 @@ class Especialidad
         $params = [];
 
         if ($buscar !== '') {
-            $sql .= " AND (nombre LIKE :buscar OR descripcion LIKE :buscar)";
-            $params[':buscar'] = "%{$buscar}%";
+            $sql .= " AND (nombre LIKE :buscarNombre OR descripcion LIKE :buscarDescripcion)";
+            $params[':buscarNombre'] = "%{$buscar}%";
+            $params[':buscarDescripcion'] = "%{$buscar}%";
         }
 
         if (in_array($estado, ['Activa', 'Inactiva'], true)) {

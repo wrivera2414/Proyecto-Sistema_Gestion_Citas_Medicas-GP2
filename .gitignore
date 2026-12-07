@@ -2,3 +2,8 @@
 .DS_Store
 Thumbs.db
 vendor/
+
+config/config.local.php
+database/certs/
+*.pem
+*.crt

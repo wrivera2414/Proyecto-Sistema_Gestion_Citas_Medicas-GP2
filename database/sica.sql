@@ -66,7 +66,9 @@ CREATE TABLE `consultas` (
 CREATE TABLE `especialidades` (
   `id_especialidad` int(11) NOT NULL,
   `nombre` varchar(100) NOT NULL,
-  `descripcion` varchar(200) DEFAULT NULL
+  `descripcion` varchar(500) DEFAULT NULL,
+  `duracion` int(11) NOT NULL DEFAULT 30,
+  `estado` enum('Activa','Inactiva') NOT NULL DEFAULT 'Activa'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------

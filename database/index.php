@@ -1,10 +1,9 @@
 
 <?php
 
-require_once "database.php";
+require_once dirname(__DIR__) . '/config/database.php';
 
-$database = new Database();
-$conn = $database->conectar();
+$conn = Database::getConnection();
 
 echo "Conexión exitosa con la base de datos";
 
