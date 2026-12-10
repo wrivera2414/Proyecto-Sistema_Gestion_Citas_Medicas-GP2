@@ -4,24 +4,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../models/CitaModel.php';
 
+/** Misael Escaño - API de la agenda de citas. */
 class CitaController
-
-        /**
- * Misael Escaño - Controlador del API de citas.
- *
- * Recibe las solicitudes que public/index.php envía cuando
- * la URL lleva ?api=citas.
- *
- * GET: valida el ID del médico, la fecha y las horas.
- * Luego consulta al modelo si hay un cruce de horario.
- *
- * POST: recibe los datos en JSON, valida el paciente,
- * el médico, la fecha y las horas, y le pide al modelo
- * que guarde la cita si el horario está libre.
- *
- * Responde en JSON con 201 si la cita se guarda,
- * 400 si los datos son inválidos o 409 si hay un cruce.
- */
 {
     public function handleRequest(): never
     {
@@ -31,50 +15,91 @@ class CitaController
             jsonResponse(['success' => false, 'message' => 'Método no permitido.'], 405);
         }
 
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        $usuario = $_SESSION['usuario'] ?? [];
+        $actor = (int) ($usuario['id'] ?? 0);
+        $token = $_SESSION['csrf_citas'] ?? null;
+        session_write_close();
+        if ($actor < 1) {
+            jsonResponse(['success' => false, 'message' => 'Iniciá sesión para continuar.'], 401);
+        }
+        if (!in_array($usuario['rol'] ?? '', CitaModel::ROLES_AGENDA, true)) {
+            jsonResponse(['success' => false, 'message' => 'Tu rol no permite gestionar citas.'], 403);
+        }
+        if ($metodo === 'POST' && (!is_string($token)
+            || !hash_equals($token, $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''))) {
+            jsonResponse(['success' => false, 'message' => 'Volvé a abrir la agenda y reintentá.'], 403);
+        }
+
         try {
-            $datos = $metodo === 'GET'
-                ? $_GET
-                : json_decode(file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
+            $modelo = new CitaModel(Database::getConnection());
+            if ($metodo === 'GET') {
+                if (($_GET['accion'] ?? '') === 'agenda') {
+                    $pagina = filter_var($_GET['pagina'] ?? 1, FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 1, 'max_range' => 1000000],
+                    ]);
+                    $texto = $_GET['buscar'] ?? '';
+                    $fecha = $_GET['fecha'] ?? '';
+                    $estado = $_GET['estado'] ?? '';
+                    if (!$pagina || !is_string($texto) || strlen($texto) > 400
+                        || ($estado !== '' && !in_array($estado, CitaModel::ESTADOS, true))) {
+                        throw new InvalidArgumentException('Filtros de agenda inválidos.');
+                    }
+                    $fecha = $fecha === '' ? '' : $this->validarFecha($fecha);
+                    jsonResponse(['success' => true, 'data' => $modelo->agenda($pagina, trim($texto), $fecha, $estado)]);
+                }
+                $horario = $this->validarHorario($_GET);
+                jsonResponse(['success' => true, 'data' => ['disponible' => !$modelo->hayCruce($horario)]]);
+            }
+
+            $datos = json_decode(file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($datos)) {
                 throw new InvalidArgumentException('Enviá los datos de la cita en JSON.');
             }
+            if (($_GET['accion'] ?? '') === 'cancelar') {
+                $id = $this->validarId($datos['id_cita'] ?? null, 'cita');
+                $modelo->cancelar($id, $actor);
+                jsonResponse(['success' => true, 'message' => 'Cita cancelada.']);
+            }
 
             $cita = $this->validarHorario($datos);
-            if ($metodo === 'POST') {
-                $cita['id_paciente'] = $this->validarId($datos['id_paciente'] ?? null, 'paciente');
-                $motivo = $datos['motivo'] ?? '';
-                if (!is_string($motivo) || preg_match('/^.{0,200}$/usD', $motivo) !== 1) {
-                    throw new InvalidArgumentException('El motivo admite hasta 200 caracteres.');
-                }
-                $cita['motivo'] = trim($motivo) === '' ? null : trim($motivo);
+            $cita['id_paciente'] = $this->validarId($datos['id_paciente'] ?? null, 'paciente');
+            $motivo = $datos['motivo'] ?? '';
+            if (!is_string($motivo) || preg_match('/^.{0,200}$/usD', $motivo) !== 1) {
+                throw new InvalidArgumentException('El motivo admite hasta 200 caracteres.');
+            }
+            $motivo = trim($motivo);
+            $cita['motivo'] = $motivo === '' ? null : $motivo;
+            $cita['estado'] = $datos['estado'] ?? 'Pendiente';
+            if (!in_array($cita['estado'], CitaModel::ESTADOS, true)) {
+                throw new InvalidArgumentException('Seleccioná un estado válido.');
             }
 
-            $modelo = new CitaModel(Database::getConnection());
-            if ($metodo === 'GET') {
-                jsonResponse(['success' => true, 'data' => ['disponible' => !$modelo->hayCruce($cita)]]);
+            $editar = ($_GET['accion'] ?? '') === 'editar';
+            $id = $editar ? $this->validarId($datos['id_cita'] ?? null, 'cita') : null;
+            if (!$editar && $cita['fecha'] < date('Y-m-d')) {
+                throw new InvalidArgumentException('La fecha de la nueva cita ya pasó.');
             }
-
-            $id = $modelo->crear($cita);
+            $id = $modelo->guardar($cita, $actor, $id);
             if ($id === null) {
                 jsonResponse(['success' => false, 'message' => 'El médico ya tiene una cita en ese horario.'], 409);
             }
-            jsonResponse(['success' => true, 'message' => 'Cita guardada.', 'data' => ['id_cita' => $id]], 201);
+            jsonResponse(['success' => true, 'message' => 'Cita guardada.', 'data' => ['id_cita' => $id]], $editar ? 200 : 201);
         } catch (JsonException | InvalidArgumentException $error) {
             jsonResponse(['success' => false, 'message' => $error->getMessage()], 400);
+        } catch (OutOfBoundsException $error) {
+            jsonResponse(['success' => false, 'message' => $error->getMessage()], 404);
         } catch (Throwable $error) {
-            error_log($error->getMessage());
+            error_log('Error en API de citas: ' . get_class($error) . ' (' . $error->getCode() . ')');
             jsonResponse(['success' => false, 'message' => 'No se pudo procesar la cita.'], 500);
         }
     }
 
     private function validarHorario(array $datos): array
     {
-        $fecha = $datos['fecha'] ?? '';
-        $dia = is_string($fecha) ? DateTimeImmutable::createFromFormat('!Y-m-d', $fecha) : false;
-        if (!$dia || $dia->format('Y-m-d') !== $fecha || $fecha < '1000-01-01') {
-            throw new InvalidArgumentException('Ingresá una fecha válida.');
-        }
-
+        $fecha = $this->validarFecha($datos['fecha'] ?? null);
         $hora = $this->validarHora($datos['hora'] ?? null);
         $fin = $this->validarHora($datos['hora_fin'] ?? null);
         if ($fin <= $hora) {
@@ -87,6 +112,18 @@ class CitaController
             'hora' => $hora,
             'hora_fin' => $fin,
         ];
+    }
+
+    private function validarFecha(mixed $fecha): string
+    {
+        $dia = is_string($fecha) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $fecha) === 1
+            ? DateTimeImmutable::createFromFormat('!Y-m-d', $fecha)
+            : false;
+        if (!$dia || $dia->format('Y-m-d') !== $fecha || $fecha < '1000-01-01') {
+            throw new InvalidArgumentException('Ingresá una fecha válida.');
+        }
+
+        return $fecha;
     }
 
     private function validarHora(mixed $valor): string

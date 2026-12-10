@@ -1,7 +1,12 @@
-
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
-$paginaActual = basename($_SERVER['PHP_SELF']);
+require_once dirname(__DIR__) . '/models/CitaModel.php';
+if (!in_array($rolUsuario, CitaModel::ROLES_AGENDA, true)) {
+    http_response_code(403);
+    exit('Tu rol no permite gestionar citas.');
+}
+$_SESSION['csrf_citas'] ??= bin2hex(random_bytes(32));
+$tokenCitas = $_SESSION['csrf_citas'];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -110,79 +115,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 <div class="app-container">
 
-    <!-- MENÚ LATERAL -->
-
-    <aside class="sidebar">
-
-        <a href="menu.php" class="brand" aria-label="Volver al dashboard">
-            <div class="brand-icon">
-                <i class="bi bi-heart-pulse-fill"></i>
-            </div>
-
-            <div>
-                <h4>MediCitas</h4>
-                <small>Gestión médica</small>
-            </div>
-        </a>
-
-        <div class="menu-label">MENÚ PRINCIPAL</div>
-
-        <nav class="menu">
-
-            <a href="menu.php"
-               class="menu-link <?= $paginaActual === 'menu.php' ? 'active' : '' ?>">
-                <i class="bi bi-grid-1x2-fill"></i>
-                <span>Dashboard</span>
-            </a>
-
-            <a href="pacientes.php"
-               class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
-                <i class="bi bi-people"></i>
-                <span>Pacientes</span>
-            </a>
-
-            <a href="medicos.php"
-               class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
-                <i class="bi bi-person-badge"></i>
-                <span>Médicos</span>
-            </a>
-
-            <a href="especialidades.php"
-               class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-pulse"></i>
-                <span>Especialidades</span>
-            </a>
-
-            <a href="consultas.php"
-               class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-heart"></i>
-                <span>Consultas</span>
-            </a>
-
-            <a href="citas.php"
-               class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
-                <i class="bi bi-calendar2-check"></i>
-                <span>Citas médicas</span>
-            </a>
-
-            <a href="facturacion.php"
-               class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
-                <i class="bi bi-receipt"></i>
-                <span>Facturación</span>
-            </a>
-
-        </nav>
-
-        <div class="sidebar-footer">
-            <div class="user-avatar">JF</div>
-            <div>
-                <strong>Administrador</strong>
-                <small>Panel de gestión</small>
-            </div>
-            <i class="bi bi-three-dots"></i>
-        </div>
-
-    </aside>
+    <?php require dirname(__DIR__) . '/views/sidebar.php'; ?>
 
     <!-- CONTENIDO -->
 
@@ -290,7 +223,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                         type="search"
                         id="buscarCita"
                         class="form-control"
-                        placeholder="Buscar por paciente, médico o ID">
+                        maxlength="100" placeholder="Buscar por paciente, médico o ID de cita">
 
                 </div>
 
@@ -351,7 +284,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 <div class="empty-state">
                                     <i class="bi bi-calendar2-week"></i>
                                     <p class="mt-2 mb-0">
-                                        Todavía no hay citas registradas.
+                                        Cargando citas…
                                     </p>
                                 </div>
                             </td>
@@ -363,11 +296,12 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             </div>
 
-            <div class="demo-notice mt-4">
-                <i class="bi bi-info-circle"></i>
-                Los registros de esta versión son de demostración.
-                La conexión con MySQL se realizará posteriormente.
-            </div>
+            <p id="mensajeAgenda" class="text-danger" role="status"></p>
+            <nav class="d-flex align-items-center gap-2" aria-label="Páginas de citas">
+                <button id="citasAnterior" class="btn btn-sm btn-outline-secondary" type="button" disabled>Anterior</button>
+                <span id="paginaCitas" aria-live="polite"></span>
+                <button id="citasSiguiente" class="btn btn-sm btn-outline-secondary" type="button" disabled>Siguiente</button>
+            </nav>
 
         </section>
 
@@ -408,7 +342,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             </div>
 
-            <form id="formCita">
+            <form id="formCita" data-csrf="<?= htmlspecialchars($tokenCitas, ENT_QUOTES, 'UTF-8') ?>">
 
                 <div class="modal-body">
 
@@ -468,7 +402,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
                             <input
                                 type="time"
-                                id="horaInicio"
+                                id="horaInicio" step="1"
                                 class="form-control"
                                 required>
 
@@ -482,7 +416,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
                             <input
                                 type="time"
-                                id="horaFin"
+                                id="horaFin" step="1"
                                 class="form-control"
                                 required>
 
@@ -522,6 +456,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
                 </div>
 
+                <p id="errorCita" class="text-danger px-3 mb-0" role="alert"></p>
+
                 <div class="modal-footer">
 
                     <button
@@ -548,432 +484,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-<script>
-
-// ==========================================
-// DATOS TEMPORALES
-// ==========================================
-
-let citas = [];
-let citaEditando = null;
-
-const formulario = document.getElementById("formCita");
-const tabla = document.getElementById("tablaCitas");
-
-const buscador = document.getElementById("buscarCita");
-const filtroEstado = document.getElementById("filtroEstado");
-const filtroFecha = document.getElementById("filtroFecha");
-
-const hoy = new Date().toISOString().split("T")[0];
-
-// ==========================================
-// NUEVA CITA
-// ==========================================
-
-function nuevaCita() {
-
-    citaEditando = null;
-
-    formulario.reset();
-
-    document.getElementById("tituloModalCita").textContent =
-        "Registrar nueva cita";
-
-    document.getElementById("estadoCita").value = "Pendiente";
-
-}
-
-// ==========================================
-// GUARDAR CITA
-// ==========================================
-
-formulario.addEventListener("submit", function(evento) {
-
-    evento.preventDefault();
-
-    if (!formulario.checkValidity()) {
-        formulario.reportValidity();
-        return;
-    }
-
-    const idPaciente = Number(
-        document.getElementById("idPaciente").value
-    );
-
-    const idMedico = Number(
-        document.getElementById("idMedico").value
-    );
-
-    const fecha = document.getElementById("fechaCita").value;
-
-    const horaInicio = document.getElementById("horaInicio").value;
-
-    const horaFin = document.getElementById("horaFin").value;
-
-    const motivo = document.getElementById("motivo").value.trim();
-
-    const estado = document.getElementById("estadoCita").value;
-
-    if (fecha < hoy) {
-        alert("No puedes registrar una cita en una fecha pasada.");
-        return;
-    }
-
-    if (horaFin <= horaInicio) {
-        alert("La hora de finalización debe ser posterior a la hora de inicio.");
-        return;
-    }
-
-    // Evitar que el mismo médico tenga dos citas
-    // en el mismo horario.
-
-    const conflicto = citas.some(c => {
-
-        if (c.id === citaEditando) return false;
-
-        if (c.idMedico !== idMedico || c.fecha !== fecha) {
-            return false;
-        }
-
-        if (c.estado === "Cancelada") return false;
-
-        return horaInicio < c.horaFin && horaFin > c.horaInicio;
-
-    });
-
-    if (conflicto) {
-        alert("El médico ya tiene una cita registrada en ese horario.");
-        return;
-    }
-
-    const cita = {
-
-        id: citaEditando || generarIdCita(),
-
-        idPaciente: idPaciente,
-
-        idMedico: idMedico,
-
-        fecha: fecha,
-
-        hora: horaInicio,
-
-        horaFin: horaFin,
-
-        motivo: motivo,
-
-        estado: estado
-
-    };
-
-    if (citaEditando) {
-
-        citas = citas.map(c =>
-            c.id === citaEditando ? cita : c
-        );
-
-    } else {
-
-        citas.push(cita);
-
-    }
-
-    formulario.reset();
-
-    citaEditando = null;
-
-    bootstrap.Modal.getOrCreateInstance(
-        document.getElementById("modalCita")
-    ).hide();
-
-    mostrarCitas();
-
-});
-
-// ==========================================
-// GENERAR ID
-// ==========================================
-
-function generarIdCita() {
-
-    if (citas.length === 0) return 1;
-
-    return Math.max(...citas.map(c => c.id)) + 1;
-
-}
-
-// ==========================================
-// ESCAPAR TEXTO
-// ==========================================
-
-function escaparHTML(valor) {
-
-    return String(valor).replace(/[&<>"']/g, function(caracter) {
-
-        return {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        }[caracter];
-
-    });
-
-}
-
-// ==========================================
-// FORMATO DE HORA
-// ==========================================
-
-function formatoHora(hora) {
-
-    const [horas, minutos] = hora.split(":");
-
-    const fecha = new Date();
-
-    fecha.setHours(Number(horas), Number(minutos));
-
-    return fecha.toLocaleTimeString("es-HN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-    });
-
-}
-
-// ==========================================
-// ESTADO VISUAL
-// ==========================================
-
-function claseEstado(estado) {
-
-    const clases = {
-
-        "Pendiente": "status-pendiente",
-
-        "Confirmada": "status-confirmada",
-
-        "Cancelada": "status-cancelada",
-
-        "Atendida": "status-atendida"
-
-    };
-
-    return clases[estado] || "status-pendiente";
-
-}
-
-// ==========================================
-// MOSTRAR CITAS
-// ==========================================
-
-function mostrarCitas() {
-
-    const texto = buscador.value.trim().toLowerCase();
-
-    const estado = filtroEstado.value;
-
-    const fecha = filtroFecha.value;
-
-    const resultados = citas.filter(c => {
-
-        const coincideTexto =
-
-            String(c.id).includes(texto) ||
-
-            String(c.idPaciente).includes(texto) ||
-
-            String(c.idMedico).includes(texto) ||
-
-            c.motivo.toLowerCase().includes(texto);
-
-        const coincideEstado =
-            !estado || c.estado === estado;
-
-        const coincideFecha =
-            !fecha || c.fecha === fecha;
-
-        return coincideTexto && coincideEstado && coincideFecha;
-
-    }).sort((a, b) => {
-
-        return (a.fecha + a.hora).localeCompare(b.fecha + b.hora);
-
-    });
-
-    // Indicadores
-
-    document.getElementById("totalCitas").textContent =
-        citas.length;
-
-    document.getElementById("citasPendientes").textContent =
-        citas.filter(c => c.estado === "Pendiente").length;
-
-    document.getElementById("citasConfirmadas").textContent =
-        citas.filter(c => c.estado === "Confirmada").length;
-
-    document.getElementById("citasCanceladas").textContent =
-        citas.filter(c => c.estado === "Cancelada").length;
-
-    // Tabla
-
-    if (resultados.length === 0) {
-
-        tabla.innerHTML = `
-            <tr>
-                <td colspan="8">
-                    <div class="empty-state">
-                        <i class="bi bi-calendar2-week"></i>
-                        <p class="mt-2 mb-0">
-                            No se encontraron citas.
-                        </p>
-                    </div>
-                </td>
-            </tr>
-        `;
-
-        return;
-
-    }
-
-    tabla.innerHTML = resultados.map(c => `
-
-        <tr>
-
-            <td>
-                <strong>#${c.id}</strong>
-            </td>
-
-            <td>
-                Paciente #${c.idPaciente}
-            </td>
-
-            <td>
-                Médico #${c.idMedico}
-            </td>
-
-            <td>
-                ${escaparHTML(c.fecha)}
-            </td>
-
-            <td>
-                ${formatoHora(c.hora)}
-                <small class="d-block text-secondary">
-                    hasta ${formatoHora(c.horaFin)}
-                </small>
-            </td>
-
-            <td>
-                ${escaparHTML(c.motivo || "No especificado")}
-            </td>
-
-            <td>
-                <span class="status-badge ${claseEstado(c.estado)}">
-                    ${escaparHTML(c.estado)}
-                </span>
-            </td>
-
-            <td>
-
-                <div class="d-flex gap-1">
-
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-outline-primary"
-                        onclick="editarCita(${c.id})"
-                        title="Editar">
-
-                        <i class="bi bi-pencil"></i>
-
-                    </button>
-
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-outline-danger"
-                        onclick="eliminarCita(${c.id})"
-                        title="Eliminar">
-
-                        <i class="bi bi-trash"></i>
-
-                    </button>
-
-                </div>
-
-            </td>
-
-        </tr>
-
-    `).join("");
-
-}
-
-// ==========================================
-// EDITAR CITA
-// ==========================================
-
-function editarCita(id) {
-
-    const cita = citas.find(c => c.id === id);
-
-    if (!cita) return;
-
-    citaEditando = id;
-
-    document.getElementById("idPaciente").value = cita.idPaciente;
-
-    document.getElementById("idMedico").value = cita.idMedico;
-
-    document.getElementById("fechaCita").value = cita.fecha;
-
-    document.getElementById("horaInicio").value = cita.hora;
-
-    document.getElementById("horaFin").value = cita.horaFin;
-
-    document.getElementById("motivo").value = cita.motivo;
-
-    document.getElementById("estadoCita").value = cita.estado;
-
-    document.getElementById("tituloModalCita").textContent =
-        "Editar cita #" + cita.id;
-
-    bootstrap.Modal.getOrCreateInstance(
-        document.getElementById("modalCita")
-    ).show();
-
-}
-
-// ==========================================
-// ELIMINAR CITA
-// ==========================================
-
-function eliminarCita(id) {
-
-    if (!confirm("¿Deseas eliminar esta cita?")) return;
-
-    citas = citas.filter(c => c.id !== id);
-
-    mostrarCitas();
-
-}
-
-// ==========================================
-// EVENTOS DE FILTROS
-// ==========================================
-
-buscador.addEventListener("input", mostrarCitas);
-
-filtroEstado.addEventListener("change", mostrarCitas);
-
-filtroFecha.addEventListener("change", mostrarCitas);
-
-// ==========================================
-// INICIALIZAR
-// ==========================================
-
-mostrarCitas();
-
-</script>
+<script src="js/sesion.js" defer></script>
+<script src="js/citas.js" defer></script>
 
 </body>
 </html>
