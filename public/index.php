@@ -14,19 +14,7 @@ if (isset($_GET['api'])) {
 
         case 'citas':
 
-         /*
-             * Misael Escaño - API de citas
-             *
-             * Este bloque se ejecuta cuando la URL incluye ?api=citas.
-             * require_once carga el archivo donde está definida la clase
-             * CitaController. Luego, new CitaController() crea el controlador
-             * y handleRequest() le entrega la solicitud para que la procese.
-             *
-             * Si la solicitud es GET, el controlador consulta si el médico
-             * tiene otra cita que se cruce con el horario solicitado.
-             * Si es POST, valida los datos y guarda la cita si no hay cruce.
-             * En ambos casos, el controlador devuelve la respuesta en JSON.
-             */
+            // Misael Escaño - API de disponibilidad y gestión de citas.
             require_once BASE_PATH . '/controllers/CitaController.php';
             (new CitaController())->handleRequest();
 
@@ -92,7 +80,7 @@ $anioActual = date('Y');
                 <a href="index.php?vista=facturacion" class="nav-item <?php echo $vista === 'facturacion' ? 'active' : ''; ?>">
                     Facturación y Pagos
                 </a>
-                <a href="../citas.php" class="nav-item">
+                <a href="citas.php" class="nav-item">
                     Citas
                 </a>
             </nav>
