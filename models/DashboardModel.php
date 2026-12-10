@@ -1,9 +1,7 @@
 <?php
-
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/config/database.php';
-
 /**
  * Modelo PDO con consultas de agregación para las métricas clave del dashboard.
  */
@@ -34,7 +32,55 @@ class DashboardModel
     }
 
     /**
-     * Obtiene el total de ingresos cobrados en el mes indicado (excluyendo facturas anuladas).
+     * Obtiene las cinco próximas citas pendientes o confirmadas.
+     *
+     * Excluye citas canceladas, atendidas y citas cuya fecha u hora
+     * ya haya pasado.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function obtenerProximasCitas(): array
+    {
+        $fechaActual = date('Y-m-d');
+        $horaActual = date('H:i:s');
+
+        $sql = "SELECT
+                    c.id_cita,
+                    CONCAT_WS(' ', p.nombres, p.apellidos) AS paciente,
+                    CONCAT_WS(' ', m.nombres, m.apellidos) AS medico,
+                    c.fecha,
+                    c.hora,
+                    c.estado
+                FROM citas c
+                INNER JOIN pacientes p
+                    ON p.id_paciente = c.id_paciente
+                INNER JOIN medicos m
+                    ON m.id_medico = c.id_medico
+                WHERE (
+                    c.fecha > :fecha_actual
+                    OR (
+                        c.fecha = :fecha_hoy
+                        AND c.hora >= :hora_actual
+                    )
+                )
+                AND c.estado IN ('Pendiente', 'Confirmada')
+                ORDER BY c.fecha ASC, c.hora ASC
+                LIMIT 5";
+
+        $stmt = $this->pdo->prepare($sql);
+
+        $stmt->execute([
+            ':fecha_actual' => $fechaActual,
+            ':fecha_hoy' => $fechaActual,
+            ':hora_actual' => $horaActual,
+        ]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Obtiene el total de ingresos cobrados en el mes indicado
+     * (excluyendo facturas anuladas).
      */
     public function obtenerIngresosDelMes(?int $anio = null, ?int $mes = null): float
     {
@@ -57,13 +103,19 @@ class DashboardModel
     }
 
     /**
-     * Obtiene el conteo de citas agrupadas por estado (pendientes vs. completadas/atendidas).
+     * Obtiene el conteo de citas agrupadas por estado.
      *
      * @return array<string, mixed>
      */
-    public function obtenerCitasPendientesVsCompletadas(?string $fechaInicio = null, ?string $fechaFin = null): array
-    {
-        [$where, $params] = $this->construirFiltroFechas('fecha', $fechaInicio, $fechaFin);
+    public function obtenerCitasPendientesVsCompletadas(
+        ?string $fechaInicio = null,
+        ?string $fechaFin = null
+    ): array {
+        [$where, $params] = $this->construirFiltroFechas(
+            'fecha',
+            $fechaInicio,
+            $fechaFin
+        );
 
         $sql = "SELECT estado, COUNT(*) AS total
                 FROM citas
@@ -108,8 +160,10 @@ class DashboardModel
      *
      * @return array<int, array<string, mixed>>
      */
-    public function obtenerIngresosPorMetodoPago(?int $anio = null, ?int $mes = null): array
-    {
+    public function obtenerIngresosPorMetodoPago(
+        ?int $anio = null,
+        ?int $mes = null
+    ): array {
         [$inicioMes, $siguienteMes] = $this->obtenerRangoMes($anio, $mes);
 
         $sql = "SELECT
@@ -138,9 +192,15 @@ class DashboardModel
      *
      * @return array<int, array<string, mixed>>
      */
-    public function obtenerCitasPorEspecialidad(?string $fechaInicio = null, ?string $fechaFin = null): array
-    {
-        [$where, $params] = $this->construirFiltroFechas('c.fecha', $fechaInicio, $fechaFin);
+    public function obtenerCitasPorEspecialidad(
+        ?string $fechaInicio = null,
+        ?string $fechaFin = null
+    ): array {
+        [$where, $params] = $this->construirFiltroFechas(
+            'c.fecha',
+            $fechaInicio,
+            $fechaFin
+        );
 
         $sql = "SELECT
                     e.id_especialidad,
@@ -160,7 +220,7 @@ class DashboardModel
     }
 
     /**
-     * Obtiene el resumen de facturación agrupado por estado (Pendiente, Pagada, Anulada).
+     * Obtiene el resumen de facturación agrupado por estado.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -180,7 +240,7 @@ class DashboardModel
     }
 
     /**
-     * Consolida todas las métricas clave del dashboard en una sola respuesta.
+     * Consolida todas las métricas clave del dashboard.
      *
      * @return array<string, mixed>
      */
@@ -198,8 +258,13 @@ class DashboardModel
                 (SELECT COUNT(*) FROM pacientes) AS total_pacientes,
                 (SELECT COUNT(*) FROM medicos) AS total_medicos'
         );
+
         $stmtTotales->execute();
-        $totales = $stmtTotales->fetch() ?: ['total_pacientes' => 0, 'total_medicos' => 0];
+
+        $totales = $stmtTotales->fetch() ?: [
+            'total_pacientes' => 0,
+            'total_medicos' => 0,
+        ];
 
         return [
             'fecha_referencia' => $fechaReferencia,
@@ -219,7 +284,7 @@ class DashboardModel
     }
 
     /**
-     * Calcula el rango [inicioMes, inicioSiguienteMes) en formato YYYY-MM-DD.
+     * Calcula el rango [inicioMes, inicioSiguienteMes).
      *
      * @return array{0: string, 1: string}
      */
@@ -229,22 +294,33 @@ class DashboardModel
         $mesFinal = $mes ?? (int) date('n');
 
         if ($mesFinal < 1 || $mesFinal > 12) {
-            throw new InvalidArgumentException('El mes debe estar entre 1 y 12.');
+            throw new InvalidArgumentException(
+                'El mes debe estar entre 1 y 12.'
+            );
         }
 
-        $inicio = new DateTimeImmutable(sprintf('%04d-%02d-01', $anioFinal, $mesFinal));
+        $inicio = new DateTimeImmutable(
+            sprintf('%04d-%02d-01', $anioFinal, $mesFinal)
+        );
+
         $siguiente = $inicio->modify('+1 month');
 
-        return [$inicio->format('Y-m-d'), $siguiente->format('Y-m-d')];
+        return [
+            $inicio->format('Y-m-d'),
+            $siguiente->format('Y-m-d'),
+        ];
     }
 
     /**
-     * Construye una cláusula WHERE opcional por rango de fechas usando parámetros preparados.
+     * Construye una cláusula WHERE opcional por rango de fechas.
      *
      * @return array{0: string, 1: array<string, string>}
      */
-    private function construirFiltroFechas(string $columna, ?string $fechaInicio, ?string $fechaFin): array
-    {
+    private function construirFiltroFechas(
+        string $columna,
+        ?string $fechaInicio,
+        ?string $fechaFin
+    ): array {
         $condiciones = [];
         $params = [];
 
@@ -258,7 +334,9 @@ class DashboardModel
             $params[':fecha_fin'] = $fechaFin;
         }
 
-        $where = $condiciones !== [] ? 'WHERE ' . implode(' AND ', $condiciones) : '';
+        $where = $condiciones !== []
+            ? 'WHERE ' . implode(' AND ', $condiciones)
+            : '';
 
         return [$where, $params];
     }

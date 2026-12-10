@@ -5,104 +5,326 @@ declare(strict_types=1);
 require_once __DIR__ . '/../models/CitaModel.php';
 
 class CitaController
-
-        /**
- * Misael Escaño - Controlador del API de citas.
- *
- * Recibe las solicitudes que public/index.php envía cuando
- * la URL lleva ?api=citas.
- *
- * GET: valida el ID del médico, la fecha y las horas.
- * Luego consulta al modelo si hay un cruce de horario.
- *
- * POST: recibe los datos en JSON, valida el paciente,
- * el médico, la fecha y las horas, y le pide al modelo
- * que guarde la cita si el horario está libre.
- *
- * Responde en JSON con 201 si la cita se guarda,
- * 400 si los datos son inválidos o 409 si hay un cruce.
- */
 {
     public function handleRequest(): never
     {
-        $metodo = $_SERVER['REQUEST_METHOD'];
-        if ($metodo !== 'GET' && $metodo !== 'POST') {
+        $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+        if (!in_array($metodo, ['GET', 'POST'], true)) {
             header('Allow: GET, POST');
-            jsonResponse(['success' => false, 'message' => 'Método no permitido.'], 405);
+
+            jsonResponse([
+                'success' => false,
+                'message' => 'Método no permitido.'
+            ], 405);
         }
 
         try {
-            $datos = $metodo === 'GET'
-                ? $_GET
-                : json_decode(file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
-            if (!is_array($datos)) {
-                throw new InvalidArgumentException('Enviá los datos de la cita en JSON.');
-            }
+            if ($metodo === 'GET') {
+                $cita = $_GET;
+            } else {
+                $contenido = file_get_contents('php://input');
 
-            $cita = $this->validarHorario($datos);
-            if ($metodo === 'POST') {
-                $cita['id_paciente'] = $this->validarId($datos['id_paciente'] ?? null, 'paciente');
-                $motivo = $datos['motivo'] ?? '';
-                if (!is_string($motivo) || preg_match('/^.{0,200}$/usD', $motivo) !== 1) {
-                    throw new InvalidArgumentException('El motivo admite hasta 200 caracteres.');
+                $cita = json_decode(
+                    $contenido ?: '{}',
+                    true,
+                    512,
+                    JSON_THROW_ON_ERROR
+                );
+
+                if (!is_array($cita)) {
+                    throw new InvalidArgumentException(
+                        'Los datos enviados no son válidos.'
+                    );
                 }
-                $cita['motivo'] = trim($motivo) === '' ? null : trim($motivo);
             }
 
             $modelo = new CitaModel(Database::getConnection());
-            if ($metodo === 'GET') {
-                jsonResponse(['success' => true, 'data' => ['disponible' => !$modelo->hayCruce($cita)]]);
+
+            // BUSCAR PACIENTE POR NÚMERO DE IDENTIDAD
+            if ($metodo === 'GET' && ($cita['accion'] ?? '') === 'buscar_paciente') {
+                $identidad = trim((string) ($cita['identidad'] ?? ''));
+
+                if ($identidad === '') {
+                    throw new InvalidArgumentException('Escribe el número de identidad del paciente.');
+                }
+
+                $paciente = $modelo->obtenerPacientePorIdentidad($identidad);
+
+                if ($paciente === null) {
+                    jsonResponse([
+                        'success' => false,
+                        'message' => 'No existe un paciente registrado con esa identidad.'
+                    ], 404);
+                }
+
+                jsonResponse([
+                    'success' => true,
+                    'data' => $paciente
+                ], 200);
             }
 
-            $id = $modelo->crear($cita);
-            if ($id === null) {
-                jsonResponse(['success' => false, 'message' => 'El médico ya tiene una cita en ese horario.'], 409);
+            // BUSCAR MÉDICO POR NÚMERO DE COLEGIADO
+            if ($metodo === 'GET' && ($cita['accion'] ?? '') === 'buscar_medico') {
+                $colegiado = trim((string) ($cita['colegiado'] ?? ''));
+
+                if ($colegiado === '') {
+                    throw new InvalidArgumentException('Escribe el número de colegiado del médico.');
+                }
+
+                $medico = $modelo->obtenerMedicoPorColegiado($colegiado);
+
+                if ($medico === null) {
+                    jsonResponse([
+                        'success' => false,
+                        'message' => 'No existe un médico registrado con ese número de colegiado.'
+                    ], 404);
+                }
+
+                jsonResponse([
+                    'success' => true,
+                    'data' => $medico
+                ], 200);
             }
-            jsonResponse(['success' => true, 'message' => 'Cita guardada.', 'data' => ['id_cita' => $id]], 201);
+
+            // LISTAR CITAS
+            if ($metodo === 'GET' && ($cita['accion'] ?? '') === 'listar') {
+                jsonResponse([
+                    'success' => true,
+                    'data' => $modelo->listar()
+                ], 200);
+            }
+
+            // CONSULTAR DISPONIBILIDAD
+            if ($metodo === 'GET') {
+                $this->validarHorario($cita);
+
+                jsonResponse([
+                    'success' => true,
+                    'disponible' => !$modelo->hayCruce($cita)
+                ], 200);
+            }
+
+            // VALIDAR ID PARA LAS ACCIONES
+            if (
+                in_array(
+                    $cita['accion'] ?? '',
+                    ['editar', 'eliminar', 'actualizar_estado'],
+                    true
+                )
+            ) {
+                $idCita = $this->validarId(
+                    $cita['id_cita'] ?? null,
+                    'cita'
+                );
+            }
+
+            // ACTUALIZAR ESTADO
+            if (($cita['accion'] ?? '') === 'actualizar_estado') {
+
+                $estado = trim((string) ($cita['estado'] ?? ''));
+
+                if (!in_array(
+                    $estado,
+                    ['Confirmada', 'Cancelada', 'Atendida'],
+                    true
+                )) {
+                    throw new InvalidArgumentException(
+                        'El estado solicitado no es válido.'
+                    );
+                }
+
+                $modelo->actualizarEstado($idCita, $estado);
+
+                jsonResponse([
+                    'success' => true,
+                    'message' => 'Estado de la cita actualizado correctamente.'
+                ], 200);
+            }
+
+            // EDITAR CITA
+            if (($cita['accion'] ?? '') === 'editar') {
+
+                $this->validarHorario($cita);
+
+                $datos = $this->validarDatosCita($cita);
+
+                $modelo->actualizar($idCita, $datos);
+
+                jsonResponse([
+                    'success' => true,
+                    'message' => 'Cita actualizada correctamente.'
+                ], 200);
+            }
+
+            // ELIMINAR CITA
+            if (($cita['accion'] ?? '') === 'eliminar') {
+
+                $modelo->eliminar($idCita);
+
+                jsonResponse([
+                    'success' => true,
+                    'message' => 'Cita eliminada correctamente.'
+                ], 200);
+            }
+
+            // REGISTRAR CITA
+            $this->validarHorario($cita);
+
+            $datos = $this->validarDatosCita($cita);
+
+            $id = $modelo->crear($datos);
+
+            if ($id === null) {
+                jsonResponse([
+                    'success' => false,
+                    'message' => 'El médico ya tiene una cita en ese horario.'
+                ], 409);
+            }
+
+            jsonResponse([
+                'success' => true,
+                'message' => 'Cita registrada correctamente.',
+                'id_cita' => $id
+            ], 201);
+
         } catch (JsonException | InvalidArgumentException $error) {
-            jsonResponse(['success' => false, 'message' => $error->getMessage()], 400);
+            jsonResponse([
+                'success' => false,
+                'message' => $error->getMessage()
+            ], 400);
+
         } catch (Throwable $error) {
             error_log($error->getMessage());
-            jsonResponse(['success' => false, 'message' => 'No se pudo procesar la cita.'], 500);
+
+            jsonResponse([
+                'success' => false,
+                'message' => 'No se pudo procesar la cita.'
+            ], 500);
         }
     }
 
-    private function validarHorario(array $datos): array
+    private function validarDatosCita(array $cita): array
     {
-        $fecha = $datos['fecha'] ?? '';
-        $dia = is_string($fecha) ? DateTimeImmutable::createFromFormat('!Y-m-d', $fecha) : false;
-        if (!$dia || $dia->format('Y-m-d') !== $fecha || $fecha < '1000-01-01') {
-            throw new InvalidArgumentException('Ingresá una fecha válida.');
+        $identidad = trim((string) ($cita['identidad'] ?? ''));
+        $colegiado = trim((string) ($cita['colegiado'] ?? ''));
+
+        if ($identidad === '') {
+            throw new InvalidArgumentException('Debes ingresar la identidad del paciente.');
         }
 
-        $hora = $this->validarHora($datos['hora'] ?? null);
-        $fin = $this->validarHora($datos['hora_fin'] ?? null);
-        if ($fin <= $hora) {
-            throw new InvalidArgumentException('La hora final debe ser posterior a la hora de inicio.');
+        if ($colegiado === '') {
+            throw new InvalidArgumentException('Debes ingresar el número de colegiado del médico.');
+        }
+
+        $conexion = Database::getConnection();
+
+        $stmtPaciente = $conexion->prepare(
+            'SELECT id_paciente
+             FROM pacientes
+             WHERE identidad = :identidad
+             LIMIT 1'
+        );
+
+        $stmtPaciente->execute(['identidad' => $identidad]);
+
+        $idPaciente = $stmtPaciente->fetchColumn();
+
+        if ($idPaciente === false) {
+            throw new InvalidArgumentException('No existe un paciente registrado con esa identidad.');
+        }
+
+        $stmtMedico = $conexion->prepare(
+            'SELECT id_medico
+             FROM medicos
+             WHERE numero_colegiado = :colegiado
+             LIMIT 1'
+        );
+
+        $stmtMedico->execute(['colegiado' => $colegiado]);
+
+        $idMedico = $stmtMedico->fetchColumn();
+
+        if ($idMedico === false) {
+            throw new InvalidArgumentException('No existe un médico registrado con ese número de colegiado.');
+        }
+
+        $idPaciente = (int) $idPaciente;
+        $idMedico = (int) $idMedico;
+
+        $motivo = trim((string) ($cita['motivo'] ?? ''));
+
+        if (mb_strlen($motivo) > 200) {
+            throw new InvalidArgumentException(
+                'El motivo no puede superar los 200 caracteres.'
+            );
         }
 
         return [
-            'id_medico' => $this->validarId($datos['id_medico'] ?? null, 'médico'),
-            'fecha' => $fecha,
-            'hora' => $hora,
-            'hora_fin' => $fin,
+            'id_paciente' => $idPaciente,
+            'id_medico' => $idMedico,
+            'fecha' => $cita['fecha'],
+            'hora' => $cita['hora'],
+            'hora_fin' => $cita['hora_fin'],
+            'motivo' => $motivo === '' ? null : $motivo
         ];
     }
 
-    private function validarHora(mixed $valor): string
+    private function validarHorario(array $cita): void
     {
-        if (!is_string($valor) || preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?$/D', $valor) !== 1) {
-            throw new InvalidArgumentException('Ingresá las horas en formato HH:MM o HH:MM:SS.');
+        $fecha = $cita['fecha'] ?? '';
+        $hora = $cita['hora'] ?? '';
+        $horaFin = $cita['hora_fin'] ?? '';
+
+        if (
+            !is_string($fecha) ||
+            !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)
+        ) {
+            throw new InvalidArgumentException('La fecha no es válida.');
         }
-        return strlen($valor) === 5 ? $valor . ':00' : $valor;
+
+        $fechaObjeto = DateTime::createFromFormat('!Y-m-d', $fecha);
+
+        if (
+            !$fechaObjeto ||
+            $fechaObjeto->format('Y-m-d') !== $fecha
+        ) {
+            throw new InvalidArgumentException('La fecha no es válida.');
+        }
+
+        $this->validarHora($hora);
+        $this->validarHora($horaFin);
+
+        if ($horaFin <= $hora) {
+            throw new InvalidArgumentException(
+                'La hora final debe ser posterior a la hora inicial.'
+            );
+        }
     }
 
-    private function validarId(mixed $valor, string $campo): int
+    private function validarHora(mixed $hora): void
     {
-        $id = filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
-        if ((!is_string($valor) && !is_int($valor)) || $id === false) {
-            throw new InvalidArgumentException("Ingresá un ID de $campo válido.");
+        if (
+            !is_string($hora) ||
+            !preg_match(
+                '/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/',
+                $hora
+            )
+        ) {
+            throw new InvalidArgumentException('La hora no es válida.');
         }
-        return $id;
+    }
+
+    private function validarId(mixed $id, string $tipo): int
+    {
+        $valor = filter_var($id, FILTER_VALIDATE_INT);
+
+        if ($valor === false || $valor <= 0) {
+            throw new InvalidArgumentException(
+                "El ID del {$tipo} no es válido."
+            );
+        }
+
+        return $valor;
     }
 }

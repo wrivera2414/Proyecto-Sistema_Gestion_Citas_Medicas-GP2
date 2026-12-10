@@ -42,51 +42,116 @@ class DashboardController
      */
     private function dispatch(array $params): never
     {
-        $accion = strtolower(trim((string) ($params['accion'] ?? $params['action'] ?? 'resumen')));
+        $accion = strtolower(
+            trim((string) ($params['accion'] ?? $params['action'] ?? 'resumen'))
+        );
 
         switch ($accion) {
             case 'resumen':
             case 'metricas':
-                $fecha = parseOptionalIsoDate($params['fecha'] ?? null, 'fecha');
+                $fecha = parseOptionalIsoDate(
+                    $params['fecha'] ?? null,
+                    'fecha'
+                );
+
                 $metricas = $this->dashboardModel->obtenerMetricasClave($fecha);
-                apiSuccess($metricas, 'Métricas del dashboard obtenidas.');
+
+                apiSuccess(
+                    $metricas,
+                    'Métricas del dashboard obtenidas.'
+                );
 
             case 'citas_dia':
-                $fecha = parseOptionalIsoDate($params['fecha'] ?? null, 'fecha');
+                $fecha = parseOptionalIsoDate(
+                    $params['fecha'] ?? null,
+                    'fecha'
+                );
+
                 $fechaReferencia = $fecha ?? date('Y-m-d');
+
                 apiSuccess([
                     'fecha' => $fechaReferencia,
-                    'total_citas' => $this->dashboardModel->obtenerTotalCitasDelDia($fechaReferencia),
+                    'total_citas' => $this->dashboardModel
+                        ->obtenerTotalCitasDelDia($fechaReferencia),
                 ], 'Total de citas del día obtenido.');
 
             case 'ingresos_mes':
                 $anio = $this->optionalInt($params, 'anio');
                 $mes = $this->optionalInt($params, 'mes');
+
                 $anioFinal = $anio ?? (int) date('Y');
                 $mesFinal = $mes ?? (int) date('n');
 
                 apiSuccess([
                     'anio' => $anioFinal,
                     'mes' => $mesFinal,
-                    'total_ingresos' => $this->dashboardModel->obtenerIngresosDelMes($anioFinal, $mesFinal),
-                    'por_metodo_pago' => $this->dashboardModel->obtenerIngresosPorMetodoPago($anioFinal, $mesFinal),
+                    'total_ingresos' => $this->dashboardModel
+                        ->obtenerIngresosDelMes($anioFinal, $mesFinal),
+                    'por_metodo_pago' => $this->dashboardModel
+                        ->obtenerIngresosPorMetodoPago($anioFinal, $mesFinal),
                 ], 'Ingresos del mes obtenidos.');
 
             case 'citas_estado':
-                $fechaInicio = parseOptionalIsoDate($params['fecha_inicio'] ?? null, 'fecha_inicio');
-                $fechaFin = parseOptionalIsoDate($params['fecha_fin'] ?? null, 'fecha_fin');
-                $resumen = $this->dashboardModel->obtenerCitasPendientesVsCompletadas($fechaInicio, $fechaFin);
-                apiSuccess($resumen, 'Resumen de citas por estado obtenido.');
+                $fechaInicio = parseOptionalIsoDate(
+                    $params['fecha_inicio'] ?? null,
+                    'fecha_inicio'
+                );
+
+                $fechaFin = parseOptionalIsoDate(
+                    $params['fecha_fin'] ?? null,
+                    'fecha_fin'
+                );
+
+                $resumen = $this->dashboardModel
+                    ->obtenerCitasPendientesVsCompletadas(
+                        $fechaInicio,
+                        $fechaFin
+                    );
+
+                apiSuccess(
+                    $resumen,
+                    'Resumen de citas por estado obtenido.'
+                );
 
             case 'citas_especialidad':
-                $fechaInicio = parseOptionalIsoDate($params['fecha_inicio'] ?? null, 'fecha_inicio');
-                $fechaFin = parseOptionalIsoDate($params['fecha_fin'] ?? null, 'fecha_fin');
-                $citasEspecialidad = $this->dashboardModel->obtenerCitasPorEspecialidad($fechaInicio, $fechaFin);
-                apiSuccess($citasEspecialidad, 'Citas por especialidad obtenidas.');
+                $fechaInicio = parseOptionalIsoDate(
+                    $params['fecha_inicio'] ?? null,
+                    'fecha_inicio'
+                );
+
+                $fechaFin = parseOptionalIsoDate(
+                    $params['fecha_fin'] ?? null,
+                    'fecha_fin'
+                );
+
+                $citasEspecialidad = $this->dashboardModel
+                    ->obtenerCitasPorEspecialidad(
+                        $fechaInicio,
+                        $fechaFin
+                    );
+
+                apiSuccess(
+                    $citasEspecialidad,
+                    'Citas por especialidad obtenidas.'
+                );
 
             case 'facturacion':
-                $facturacion = $this->dashboardModel->obtenerResumenFacturacion();
-                apiSuccess($facturacion, 'Resumen de facturación obtenido.');
+                $facturacion = $this->dashboardModel
+                    ->obtenerResumenFacturacion();
+
+                apiSuccess(
+                    $facturacion,
+                    'Resumen de facturación obtenido.'
+                );
+
+            case 'proximas_citas':
+                $proximasCitas = $this->dashboardModel
+                    ->obtenerProximasCitas();
+
+                apiSuccess(
+                    $proximasCitas,
+                    'Próximas citas obtenidas.'
+                );
 
             default:
                 apiError('Acción de dashboard no válida.', 400);
@@ -98,19 +163,32 @@ class DashboardController
      */
     private function optionalInt(array $source, string $key): ?int
     {
-        if (!isset($source[$key]) || trim((string) $source[$key]) === '') {
+        if (
+            !isset($source[$key]) ||
+            trim((string) $source[$key]) === ''
+        ) {
             return null;
         }
 
-        if (filter_var($source[$key], FILTER_VALIDATE_INT) === false) {
-            throw new InvalidArgumentException("El parámetro '{$key}' debe ser un número entero.");
+        if (
+            filter_var(
+                $source[$key],
+                FILTER_VALIDATE_INT
+            ) === false
+        ) {
+            throw new InvalidArgumentException(
+                "El parámetro '{$key}' debe ser un número entero."
+            );
         }
 
         return (int) $source[$key];
     }
 }
 
-if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+if (
+    PHP_SAPI !== 'cli' &&
+    realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__
+) {
     $controller = new DashboardController();
     $controller->handleRequest();
 }
