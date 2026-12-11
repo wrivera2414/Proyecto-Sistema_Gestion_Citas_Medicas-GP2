@@ -18,6 +18,11 @@ class MedicoController
         return $this->modelo->obtenerTodos();
     }
 
+    public function obtenerPorUsuario(int $idUsuario): ?array
+    {
+        return $this->modelo->obtenerPorUsuario($idUsuario);
+    }
+
     public function crear(array $entrada): array
     {
         $validacion = $this->validarDatos($entrada);
@@ -82,7 +87,7 @@ class MedicoController
             return ['error' => true, 'mensaje' => 'No se pudo eliminar el médico.'];
         }
 
-        return ['error' => false, 'mensaje' => 'Médico eliminado correctamente.'];
+        return ['error' => false, 'mensaje' => 'Médico y sus datos asociados eliminados correctamente.'];
     }
 
     private function validarDatos(array $entrada): array

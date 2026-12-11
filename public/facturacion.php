@@ -1,6 +1,7 @@
 
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
+exigirAdministrador();
 $paginaActual = basename($_SERVER['PHP_SELF']);
 $hoy = date('Y-m-d');
 ?>
@@ -9,6 +10,7 @@ $hoy = date('Y-m-d');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>MediCitas | Facturación</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -397,13 +399,14 @@ $hoy = date('Y-m-d');
                             <label for="facturaCita" class="form-label">
                                 ID de la cita *
                             </label>
-                            <input
-                                type="number"
+                            <select
                                 id="facturaCita"
-                                class="form-control"
-                                min="1"
+                                class="form-select"
                                 required
-                                placeholder="Ej. 1">
+                                disabled>
+                                <option value="">Cargando citas...</option>
+                            </select>
+                            <small id="mensajeCitasFactura" class="form-text text-danger" role="alert"></small>
                         </div>
 
                         <div class="mb-3">
@@ -439,10 +442,15 @@ $hoy = date('Y-m-d');
                             <label for="estadoFactura" class="form-label">
                                 Estado inicial
                             </label>
-                            <select id="estadoFactura" class="form-select">
-                                <option value="Pendiente">Pendiente</option>
-                                <option value="Pagada">Pagada</option>
-                            </select>
+                            <input
+                                type="text"
+                                id="estadoFactura"
+                                class="form-control"
+                                value="Pendiente"
+                                readonly>
+                            <small class="form-text text-muted">
+                                La factura se marcará como pagada cuando los pagos registrados cubran el total.
+                            </small>
                         </div>
 
                         <button type="submit" class="btn btn-primary w-100">
@@ -560,7 +568,7 @@ $hoy = date('Y-m-d');
                     <button
                         type="button"
                         class="btn btn-outline-secondary"
-                        onclick="mostrarFacturas()">
+                        onclick="cargarFacturas()">
                         <i class="bi bi-arrow-clockwise"></i>
                         Actualizar
                     </button>
@@ -603,10 +611,11 @@ $hoy = date('Y-m-d');
 
             </div>
 
-            <div class="demo-notice mt-3">
+            <p id="mensajeFacturas" class="text-danger mt-3" role="alert"></p>
+
+            <div class="alert alert-info mt-3 mb-0">
                 <i class="bi bi-info-circle"></i>
-                Esta versión utiliza datos temporales en el navegador.
-                La conexión con MySQL se realizará posteriormente.
+                Las facturas y los pagos se guardan en la base de datos.
             </div>
 
         </section>
@@ -731,9 +740,9 @@ $hoy = date('Y-m-d');
                 </button>
 
                 <button type="button" class="btn btn-primary"
-                    onclick="window.print()">
-                    <i class="bi bi-printer"></i>
-                    Imprimir comprobante
+                    onclick="descargarFacturaPDF()">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                    Descargar PDF
                 </button>
 
             </div>
@@ -744,27 +753,190 @@ $hoy = date('Y-m-d');
 
 </div>
 
+<div class="modal fade" id="modalConfirmarAnulacion" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Anular factura</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="mensajeConfirmarAnulacion">
+                ¿Deseas anular esta factura?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmarAnulacion">
+                    Anular factura
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div
+        id="toastFactura"
+        class="toast align-items-center text-bg-success border-0"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="mensajeToastFactura"></div>
+            <button
+                type="button"
+                class="btn-close btn-close-white me-2 m-auto"
+                data-bs-dismiss="toast"
+                aria-label="Cerrar">
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
 
 // ==========================================
-// DATOS TEMPORALES
+// DATOS DE FACTURACIÓN
 // ==========================================
 
 let facturas = [];
-let pagos = [];
 
 let facturaActual = null;
+let citasFacturables = [];
+let facturaPendienteAnular = null;
 
 const formFactura = document.getElementById("formFactura");
 const formPago = document.getElementById("formPago");
+const selectorCitaFactura = document.getElementById("facturaCita");
+const campoEstadoFactura = document.getElementById("estadoFactura");
+const modalConfirmarAnulacion = document.getElementById("modalConfirmarAnulacion");
+const botonConfirmarAnulacion = document.getElementById("btnConfirmarAnulacion");
 
 const tablaFacturas = document.getElementById("tablaFacturas");
 
 const selectorFactura = document.getElementById("pagoFactura");
 
 const filtroEstado = document.getElementById("filtroEstado");
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+function mostrarToastFactura(mensaje, exito = true) {
+    const toast = document.getElementById("toastFactura");
+    document.getElementById("mensajeToastFactura").textContent = mensaje;
+    toast.classList.remove("text-bg-success", "text-bg-danger");
+    toast.classList.add(exito ? "text-bg-success" : "text-bg-danger");
+    bootstrap.Toast.getOrCreateInstance(
+        toast,
+        {delay: 3500}
+    ).show();
+}
+
+function descargarFacturaPDF() {
+    const jsPDF = window.jspdf?.jsPDF;
+    if (typeof jsPDF !== "function") {
+        mostrarToastFactura("No se pudo cargar el generador de PDF. Verifica tu conexión.", false);
+        return;
+    }
+
+    try {
+        const texto = id => document.getElementById(id).textContent.trim();
+        const numero = texto("detalleNumero").replace(/^#/, "");
+        if (!/^\d+$/.test(numero)) {
+            throw new Error("No se encontró una factura válida para generar el PDF.");
+        }
+
+        const documento = new jsPDF({orientation: "portrait", unit: "mm", format: "a4"});
+        const izquierda = 20;
+        const derecha = 190;
+        const total = texto("detalleGranTotal");
+
+        documento.setFont("helvetica", "bold");
+        documento.setFontSize(20);
+        documento.text("MediCitas", izquierda, 25);
+        documento.setFontSize(15);
+        documento.text("FACTURA", derecha, 25, {align: "right"});
+
+        documento.setFont("helvetica", "normal");
+        documento.setFontSize(10);
+        documento.text("Gestión médica", izquierda, 32);
+        documento.text("Comprobante #" + numero, derecha, 32, {align: "right"});
+        documento.text("Fecha de factura: " + texto("detalleFecha"), izquierda, 45);
+        documento.text("Referencia de cita: " + texto("detalleCita"), izquierda, 53);
+        documento.text("Estado: " + texto("detalleEstado"), derecha, 53, {align: "right"});
+
+        documento.setDrawColor(210, 218, 228);
+        documento.line(izquierda, 60, derecha, 60);
+        documento.setFont("helvetica", "bold");
+        documento.setFontSize(12);
+        documento.text("Detalle del servicio", izquierda, 70);
+
+        documento.setFont("helvetica", "normal");
+        documento.setFontSize(10);
+        documento.text("Servicio médico asociado a la cita", izquierda, 80);
+        documento.text(total, derecha, 80, {align: "right"});
+        documento.line(izquierda, 86, derecha, 86);
+
+        documento.setFont("helvetica", "bold");
+        documento.text("Total facturado", izquierda, 97);
+        documento.text(total, derecha, 97, {align: "right"});
+        documento.setFont("helvetica", "normal");
+        documento.text("Total pagado", izquierda, 106);
+        documento.text(texto("detallePagado"), derecha, 106, {align: "right"});
+        documento.text("Saldo pendiente", izquierda, 115);
+        documento.text(texto("detalleSaldo"), derecha, 115, {align: "right"});
+
+        documento.setDrawColor(210, 218, 228);
+        documento.line(izquierda, 122, derecha, 122);
+        documento.setFontSize(9);
+        documento.text("Gracias por confiar en MediCitas.", 105, 132, {align: "center"});
+
+        documento.save("factura-" + numero + ".pdf");
+        mostrarToastFactura("PDF de la factura #" + numero + " generado correctamente.");
+    } catch (error) {
+        console.error("No se pudo generar el PDF de la factura.", error);
+        mostrarToastFactura(error.message || "No se pudo generar el PDF de la factura.", false);
+    }
+}
+
+async function solicitarFacturacion(accion, datos = {}, metodo = "GET") {
+    const url = new URL("index.php", window.location.href);
+    url.searchParams.set("api", "facturacion");
+    const opciones = {
+        method: metodo,
+        headers: {Accept: "application/json"}
+    };
+
+    if (metodo === "GET") {
+        url.searchParams.set("accion", accion);
+        Object.entries(datos).forEach(([clave, valor]) => {
+            if (valor !== null && valor !== undefined && String(valor) !== "") {
+                url.searchParams.set(clave, String(valor));
+            }
+        });
+    } else {
+        opciones.headers["Content-Type"] = "application/json";
+        opciones.headers["X-CSRF-Token"] = csrfToken;
+        opciones.body = JSON.stringify({...datos, accion});
+    }
+
+    const respuesta = await fetch(url.toString(), opciones);
+    let resultado;
+    try {
+        resultado = await respuesta.json();
+    } catch (error) {
+        throw new Error("El servidor devolvió una respuesta no válida.");
+    }
+
+    if (!respuesta.ok || !resultado || resultado.ok === false
+        || resultado.success === false || resultado.error === true) {
+        throw new Error(
+            resultado?.mensaje || resultado?.message || "No se pudo completar la operación."
+        );
+    }
+
+    return resultado;
+}
 
 // ==========================================
 // FORMATO DE LEMPIRAS
@@ -780,34 +952,12 @@ function moneda(valor) {
 }
 
 // ==========================================
-// GENERAR IDENTIFICADOR
-// ==========================================
-
-function siguienteIdFactura() {
-
-    if (facturas.length === 0) return 1;
-
-    return Math.max(...facturas.map(f => f.id)) + 1;
-
-}
-
-function siguienteIdPago() {
-
-    if (pagos.length === 0) return 1;
-
-    return Math.max(...pagos.map(p => p.id)) + 1;
-
-}
-
-// ==========================================
 // CÁLCULOS DE FACTURACIÓN
 // ==========================================
 
 function totalPagado(idFactura) {
-
-    return pagos
-        .filter(p => p.idFactura === idFactura)
-        .reduce((total, p) => total + p.monto, 0);
+    const factura = facturas.find(item => item.id === idFactura);
+    return factura ? factura.totalPagado : 0;
 
 }
 
@@ -818,14 +968,148 @@ function saldoFactura(factura) {
 }
 
 function estadoReal(factura) {
-
-    if (factura.estado === "Anulada") return "Anulada";
-
-    if (saldoFactura(factura) <= 0) return "Pagada";
-
-    return "Pendiente";
+    return factura.estado;
 
 }
+
+async function cargarFacturas() {
+    const mensajeFacturas = document.getElementById("mensajeFacturas");
+    mensajeFacturas.textContent = "";
+    tablaFacturas.innerHTML = `
+        <tr><td colspan="8" class="text-center py-4">Cargando facturas...</td></tr>
+    `;
+
+    try {
+        const resultado = await solicitarFacturacion("listar");
+        if (!Array.isArray(resultado.data)) {
+            throw new Error("La lista de facturas recibida no es válida.");
+        }
+
+        facturas = resultado.data.map(factura => ({
+            id: Number(factura.id_factura),
+            idCita: Number(factura.id_cita),
+            fecha: String(factura.fecha_factura),
+            total: Number(factura.total),
+            totalPagado: Number(factura.total_pagado || 0),
+            saldoPendiente: Number(factura.saldo_pendiente || 0),
+            estado: String(factura.estado)
+        }));
+        mostrarFacturas();
+        actualizarSelectorCitasFacturables();
+    } catch (error) {
+        facturas = [];
+        tablaFacturas.innerHTML = `
+            <tr>
+                <td colspan="8" class="text-center text-danger py-4">
+                    No se pudieron cargar las facturas.
+                </td>
+            </tr>
+        `;
+        mensajeFacturas.textContent = error.message;
+        actualizarSelectorFacturas();
+        for (const id of ["totalFacturado", "totalRecaudado", "saldoPendiente", "cantidadFacturas"]) {
+            document.getElementById(id).textContent = "—";
+        }
+    }
+}
+
+function estadoInicialFactura(cita) {
+    if (!["Pendiente", "Confirmada", "Atendida"].includes(cita.estado)) {
+        throw new Error("Solo se pueden facturar citas pendientes, confirmadas o atendidas.");
+    }
+
+    return "Pendiente";
+}
+
+async function obtenerCitasPorEstado(estado) {
+    const citas = [];
+    let pagina = 1;
+    let paginas = 1;
+
+    do {
+        const parametros = new URLSearchParams({
+            api: "citas",
+            accion: "agenda",
+            pagina: String(pagina),
+            estado
+        });
+        const respuesta = await fetch("index.php?" + parametros.toString(), {
+            headers: {Accept: "application/json"},
+            cache: "no-store"
+        });
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || !resultado.success || !resultado.data
+            || !Array.isArray(resultado.data.citas)
+            || !Number.isInteger(Number(resultado.data.paginas))) {
+            throw new Error(resultado.message || "No se pudieron cargar las citas.");
+        }
+
+        citas.push(...resultado.data.citas);
+        paginas = Number(resultado.data.paginas);
+        pagina += 1;
+    } while (pagina <= paginas);
+
+    return citas;
+}
+
+function actualizarSelectorCitasFacturables() {
+    const seleccionAnterior = selectorCitaFactura.value;
+    const disponibles = citasFacturables.filter(cita =>
+        !facturas.some(factura =>
+            factura.idCita === Number(cita.id_cita) && factura.estado !== "Anulada"
+        )
+    );
+
+    selectorCitaFactura.replaceChildren(new Option("Selecciona una cita", ""));
+    disponibles.forEach(cita => {
+        const opcion = new Option(
+            `#${cita.id_cita} · ${cita.fecha} ${String(cita.hora).slice(0, 5)} · ${cita.paciente} · ${cita.estado}`,
+            String(cita.id_cita)
+        );
+        selectorCitaFactura.appendChild(opcion);
+    });
+
+    if (disponibles.some(cita => String(cita.id_cita) === seleccionAnterior)) {
+        selectorCitaFactura.value = seleccionAnterior;
+    }
+
+    selectorCitaFactura.disabled = disponibles.length === 0;
+    if (disponibles.length === 0) {
+        selectorCitaFactura.options[0].textContent =
+            citasFacturables.length === 0
+                ? "No hay citas pendientes, confirmadas o atendidas"
+                : "No hay citas disponibles para facturar";
+    }
+}
+
+async function cargarCitasFacturables() {
+    selectorCitaFactura.disabled = true;
+    document.getElementById("mensajeCitasFactura").textContent = "";
+
+    try {
+        const [pendientes, confirmadas, atendidas] = await Promise.all([
+            obtenerCitasPorEstado("Pendiente"),
+            obtenerCitasPorEstado("Confirmada"),
+            obtenerCitasPorEstado("Atendida")
+        ]);
+        citasFacturables = [...pendientes, ...confirmadas, ...atendidas].sort((a, b) =>
+            String(b.fecha).localeCompare(String(a.fecha))
+            || String(b.hora).localeCompare(String(a.hora))
+        );
+        actualizarSelectorCitasFacturables();
+    } catch (error) {
+        selectorCitaFactura.replaceChildren(new Option("No se pudieron cargar las citas", ""));
+        document.getElementById("mensajeCitasFactura").textContent = error.message;
+    }
+}
+
+selectorCitaFactura.addEventListener("change", () => {
+    const cita = citasFacturables.find(
+        elemento => Number(elemento.id_cita) === Number(selectorCitaFactura.value)
+    );
+    campoEstadoFactura.value = cita ? estadoInicialFactura(cita) : "Pendiente";
+});
 
 // ==========================================
 // ESCAPAR TEXTO
@@ -851,7 +1135,7 @@ function escaparHTML(valor) {
 // GENERAR FACTURA
 // ==========================================
 
-formFactura.addEventListener("submit", function(evento) {
+formFactura.addEventListener("submit", async function(evento) {
 
     evento.preventDefault();
 
@@ -863,6 +1147,9 @@ formFactura.addEventListener("submit", function(evento) {
     const idCita = Number(
         document.getElementById("facturaCita").value
     );
+    const citaSeleccionada = citasFacturables.find(
+        cita => Number(cita.id_cita) === idCita
+    );
 
     const fecha = document.getElementById("fechaFactura").value;
 
@@ -870,7 +1157,12 @@ formFactura.addEventListener("submit", function(evento) {
         document.getElementById("totalFactura").value
     );
 
-    const estado = document.getElementById("estadoFactura").value;
+    if (!citaSeleccionada) {
+        alert("Selecciona una cita pendiente, confirmada o atendida.");
+        return;
+    }
+
+    const estado = estadoInicialFactura(citaSeleccionada);
 
     if (total <= 0 || !Number.isFinite(total)) {
         alert("Ingresa un importe válido.");
@@ -882,32 +1174,33 @@ formFactura.addEventListener("submit", function(evento) {
         return;
     }
 
-    const factura = {
+    const boton = formFactura.querySelector('button[type="submit"]');
+    boton.disabled = true;
+    try {
+        const resultado = await solicitarFacturacion("crear_factura", {
+            id_cita: idCita,
+            fecha_factura: fecha,
+            total,
+            estado
+        }, "POST");
+        formFactura.reset();
 
-        id: siguienteIdFactura(),
+        const hoy = new Date();
+        document.getElementById("fechaFactura").value = [
+            hoy.getFullYear(),
+            String(hoy.getMonth() + 1).padStart(2, "0"),
+            String(hoy.getDate()).padStart(2, "0")
+        ].join("-");
+        campoEstadoFactura.value = "Pendiente";
 
-        idCita: idCita,
-
-        fecha: fecha,
-
-        total: total,
-
-        estado: estado
-
-    };
-
-    facturas.push(factura);
-
-    formFactura.reset();
-
-    document.getElementById("fechaFactura").value =
-        new Date().toISOString().split("T")[0];
-
-    document.getElementById("estadoFactura").value = "Pendiente";
-
-    mostrarFacturas();
-
-    alert("Factura #" + factura.id + " generada correctamente.");
+        await cargarFacturas();
+        await cargarCitasFacturables();
+        mostrarToastFactura(resultado.mensaje || "Factura guardada correctamente.");
+    } catch (error) {
+        mostrarToastFactura(error.message || "No se pudo guardar la factura.", false);
+    } finally {
+        boton.disabled = false;
+    }
 
 });
 
@@ -915,7 +1208,7 @@ formFactura.addEventListener("submit", function(evento) {
 // REGISTRAR PAGO
 // ==========================================
 
-formPago.addEventListener("submit", function(evento) {
+formPago.addEventListener("submit", async function(evento) {
 
     evento.preventDefault();
 
@@ -949,32 +1242,31 @@ formPago.addEventListener("submit", function(evento) {
         return;
     }
 
-    const pago = {
+    const boton = formPago.querySelector('button[type="submit"]');
+    boton.disabled = true;
+    try {
+        const resultado = await solicitarFacturacion("registrar_pago", {
+            id_factura: idFactura,
+            fecha_pago: document.getElementById("fechaPago").value,
+            monto,
+            metodo_pago: document.getElementById("metodoPago").value
+        }, "POST");
+        formPago.reset();
 
-        id: siguienteIdPago(),
+        const hoy = new Date();
+        document.getElementById("fechaPago").value = [
+            hoy.getFullYear(),
+            String(hoy.getMonth() + 1).padStart(2, "0"),
+            String(hoy.getDate()).padStart(2, "0")
+        ].join("-");
 
-        idFactura: idFactura,
-
-        fecha: document.getElementById("fechaPago").value,
-
-        monto: monto,
-
-        metodo: document.getElementById("metodoPago").value
-
-    };
-
-    pagos.push(pago);
-
-    formPago.reset();
-
-    document.getElementById("fechaPago").value =
-        new Date().toISOString().split("T")[0];
-
-    actualizarSelectorFacturas();
-
-    mostrarFacturas();
-
-    alert("Pago registrado correctamente.");
+        await cargarFacturas();
+        mostrarToastFactura(resultado.mensaje || "Pago registrado correctamente.");
+    } catch (error) {
+        mostrarToastFactura(error.message || "No se pudo registrar el pago.", false);
+    } finally {
+        boton.disabled = false;
+    }
 
 });
 
@@ -1062,8 +1354,8 @@ function actualizarIndicadores() {
         0
     );
 
-    const totalRecaudado = pagos.reduce(
-        (suma, p) => suma + p.monto,
+    const totalRecaudado = facturas.reduce(
+        (suma, factura) => suma + factura.totalPagado,
         0
     );
 
@@ -1247,24 +1539,45 @@ function anularFactura(id) {
     if (!factura) return;
 
     if (totalPagado(id) > 0) {
-
-        alert(
-            "No se puede anular esta factura porque ya tiene pagos registrados."
+        mostrarToastFactura(
+            "No se puede anular esta factura porque ya tiene pagos registrados.",
+            false
         );
-
-        return;
-
-    }
-
-    if (!confirm("¿Deseas anular la factura #" + id + "?")) {
         return;
     }
 
-    factura.estado = "Anulada";
-
-    mostrarFacturas();
-
+    facturaPendienteAnular = id;
+    document.getElementById("mensajeConfirmarAnulacion").textContent =
+        "¿Deseas anular la factura #" + id + "?";
+    bootstrap.Modal.getOrCreateInstance(modalConfirmarAnulacion).show();
 }
+
+async function confirmarAnulacionFactura() {
+    if (facturaPendienteAnular === null) return;
+
+    const id = facturaPendienteAnular;
+    botonConfirmarAnulacion.disabled = true;
+    try {
+        await solicitarFacturacion("cambiar_estado", {
+            id_factura: id,
+            estado: "Anulada"
+        }, "POST");
+        bootstrap.Modal.getOrCreateInstance(modalConfirmarAnulacion).hide();
+        await cargarFacturas();
+        mostrarToastFactura("Factura #" + id + " anulada correctamente.");
+    } catch (error) {
+        bootstrap.Modal.getOrCreateInstance(modalConfirmarAnulacion).hide();
+        mostrarToastFactura(error.message || "No se pudo anular la factura.", false);
+    } finally {
+        botonConfirmarAnulacion.disabled = false;
+    }
+}
+
+modalConfirmarAnulacion.addEventListener("hidden.bs.modal", () => {
+    facturaPendienteAnular = null;
+});
+
+botonConfirmarAnulacion.addEventListener("click", confirmarAnulacionFactura);
 
 // ==========================================
 // FILTRO
@@ -1276,7 +1589,10 @@ filtroEstado.addEventListener("change", mostrarFacturas);
 // INICIALIZAR
 // ==========================================
 
-mostrarFacturas();
+(async function inicializarFacturacion() {
+   await cargarFacturas();
+   await cargarCitasFacturables();
+})();
 
 </script>
 

@@ -18,6 +18,10 @@ if (isset($_GET['api'])) {
             require_once BASE_PATH . '/controllers/CitaController.php';
             (new CitaController())->handleRequest();
 
+        case 'consultas':
+            require_once BASE_PATH . '/controllers/ConsultaController.php';
+            (new ConsultaController())->handleRequest();
+
         case 'dashboard':
             require_once BASE_PATH . '/controllers/DashboardController.php';
             (new DashboardController())->handleRequest();
@@ -36,6 +40,9 @@ if (isset($_GET['api'])) {
 // -----------------------------------------------------------------------------
 // Enrutamiento de vistas web
 // -----------------------------------------------------------------------------
+require_once dirname(__DIR__) . '/views/sesion.php';
+exigirAdministrador();
+
 $vista = strtolower(trim((string) ($_GET['vista'] ?? 'dashboard')));
 $vistasDisponibles = [
     'dashboard' => [
@@ -62,6 +69,7 @@ $anioActual = date('Y');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title><?php echo htmlspecialchars($metaVista['titulo'] . ' - ' . APP_NAME, ENT_QUOTES, 'UTF-8'); ?></title>
     <link rel="stylesheet" href="css/styles.css">
 </head>

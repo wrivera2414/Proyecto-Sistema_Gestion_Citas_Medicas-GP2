@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+require_once dirname(__DIR__) . '/config/api_security.php';
 
 function responderMedicos(array $datos, int $codigo = 200): void
 {
@@ -12,39 +15,46 @@ function responderMedicos(array $datos, int $codigo = 200): void
 }
 
 try {
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
-
-    if (!isset($_SESSION['usuario']) || !is_array($_SESSION['usuario'])) {
+    $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($metodo !== 'GET' && $metodo !== 'POST') {
+        header('Allow: GET, POST');
         responderMedicos([
             'error' => true,
-            'mensaje' => 'La sesión ha expirado. Inicia sesión nuevamente.'
-        ], 401);
+            'mensaje' => 'Método no permitido.'
+        ], 405);
     }
 
-    if (($_SESSION['usuario']['rol'] ?? '') !== 'Administrador') {
+    $rolesPermitidos = $metodo === 'GET'
+        ? ['Administrador', 'Medico']
+        : ['Administrador'];
+    $errorAcceso = apiAccessError($rolesPermitidos, $metodo === 'POST');
+    if ($errorAcceso !== null) {
         responderMedicos([
             'error' => true,
-            'mensaje' => 'No tienes permisos para realizar esta acción.'
-        ], 403);
+            'mensaje' => $errorAcceso['message']
+        ], $errorAcceso['status']);
     }
 
     require_once dirname(__DIR__) . '/controllers/MedicoController.php';
     $controlador = new MedicoController();
 
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if ($metodo === 'GET') {
+        $usuario = $_SESSION['usuario'] ?? [];
+        $rol = is_array($usuario) ? rolCanonico($usuario) : '';
+        $medicos = $rol === 'Medico'
+            ? $controlador->obtenerPorUsuario((int) ($usuario['id'] ?? 0))
+            : $controlador->listar();
+        if ($medicos === null) {
+            responderMedicos([
+                'error' => true,
+                'mensaje' => 'No tienes un perfil médico asignado.'
+            ], 403);
+        }
+
         responderMedicos([
             'error' => false,
-            'datos' => $controlador->listar()
+            'datos' => $rol === 'Medico' ? [$medicos] : $medicos
         ]);
-    }
-
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        responderMedicos([
-            'error' => true,
-            'mensaje' => 'Método no permitido.'
-        ], 405);
     }
 
     $contenido = file_get_contents('php://input');
@@ -85,6 +95,11 @@ try {
     }
 
     responderMedicos($resultado, !empty($resultado['error']) ? 422 : 200);
+} catch (DomainException $e) {
+    responderMedicos([
+        'error' => true,
+        'mensaje' => $e->getMessage()
+    ], 409);
 } catch (PDOException $e) {
     $codigoMysql = (int)($e->errorInfo[1] ?? 0);
 

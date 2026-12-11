@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+require_once dirname(__DIR__) . '/config/api_security.php';
 
 function responder(array $datos, int $codigo = 200): void
 {
@@ -11,32 +14,28 @@ function responder(array $datos, int $codigo = 200): void
 }
 
 try {
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
-
-    if (
-        !isset($_SESSION['usuario']) ||
-        !is_array($_SESSION['usuario'])
-    ) {
+    $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($metodo !== 'GET' && $metodo !== 'POST') {
+        header('Allow: GET, POST');
         responder([
             'error' => true,
-            'mensaje' => 'La sesión ha expirado. Inicia sesión nuevamente.'
-        ], 401);
+            'mensaje' => 'Método no permitido.'
+        ], 405);
     }
 
-    if (($_SESSION['usuario']['rol'] ?? '') !== 'Administrador') {
+    $errorAcceso = apiAccessError(['Administrador'], $metodo === 'POST');
+    if ($errorAcceso !== null) {
         responder([
             'error' => true,
-            'mensaje' => 'No tienes permisos para realizar esta acción.'
-        ], 403);
+            'mensaje' => $errorAcceso['message']
+        ], $errorAcceso['status']);
     }
 
     require_once dirname(__DIR__) . '/controllers/EspecialidadController.php';
 
     $controlador = new EspecialidadController();
 
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if ($metodo === 'GET') {
         $buscar = trim((string)($_GET['buscar'] ?? ''));
         $estado = trim((string)($_GET['estado'] ?? ''));
 
@@ -46,13 +45,6 @@ try {
             'error' => false,
             'datos' => $especialidades
         ]);
-    }
-
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        responder([
-            'error' => true,
-            'mensaje' => 'Método no permitido.'
-        ], 405);
     }
 
     $contenido = file_get_contents('php://input');

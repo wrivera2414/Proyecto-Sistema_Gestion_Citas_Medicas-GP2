@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+require_once dirname(__DIR__) . '/config/api_security.php';
 
 function responderHorarios(array $datos, int $codigo = 200): void
 {
@@ -12,39 +15,46 @@ function responderHorarios(array $datos, int $codigo = 200): void
 }
 
 try {
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
-
-    if (!isset($_SESSION['usuario']) || !is_array($_SESSION['usuario'])) {
-        responderHorarios([
-            'error' => true,
-            'mensaje' => 'La sesión ha expirado. Inicia sesión nuevamente.'
-        ], 401);
-    }
-
-    if (($_SESSION['usuario']['rol'] ?? '') !== 'Administrador') {
-        responderHorarios([
-            'error' => true,
-            'mensaje' => 'No tienes permisos para realizar esta acción.'
-        ], 403);
-    }
-
-    require_once dirname(__DIR__) . '/controllers/HorarioController.php';
-    $controlador = new HorarioController();
-
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        responderHorarios([
-            'error' => false,
-            'datos' => $controlador->listar()
-        ]);
-    }
-
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($metodo !== 'GET' && $metodo !== 'POST') {
+        header('Allow: GET, POST');
         responderHorarios([
             'error' => true,
             'mensaje' => 'Método no permitido.'
         ], 405);
+    }
+
+    $rolesPermitidos = $metodo === 'GET'
+        ? ['Administrador', 'Medico']
+        : ['Administrador'];
+    $errorAcceso = apiAccessError($rolesPermitidos, $metodo === 'POST');
+    if ($errorAcceso !== null) {
+        responderHorarios([
+            'error' => true,
+            'mensaje' => $errorAcceso['message']
+        ], $errorAcceso['status']);
+    }
+
+    require_once dirname(__DIR__) . '/controllers/HorarioController.php';
+    $controlador = new HorarioController();
+    $usuario = $_SESSION['usuario'] ?? [];
+    $rol = is_array($usuario) ? rolCanonico($usuario) : '';
+    $idMedico = null;
+    if ($rol === 'Medico') {
+        $idMedico = $controlador->idMedicoPorUsuario((int) ($usuario['id'] ?? 0));
+        if ($idMedico === null) {
+            responderHorarios([
+                'error' => true,
+                'mensaje' => 'No tienes un perfil médico asignado.'
+            ], 403);
+        }
+    }
+
+    if ($metodo === 'GET') {
+        responderHorarios([
+            'error' => false,
+            'datos' => $controlador->listar($idMedico)
+        ]);
     }
 
     $contenido = file_get_contents('php://input');

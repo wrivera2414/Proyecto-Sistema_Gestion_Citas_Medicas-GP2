@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
+exigirAdministrador();
 require_once dirname(__DIR__) . '/controllers/EspecialidadController.php';
 
 $paginaActual = basename($_SERVER['PHP_SELF']);
@@ -9,6 +10,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>MediCitas | Gestión de especialidades</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -275,8 +277,8 @@ const formulario = document.getElementById("formEspecialidad");
 const tabla = document.getElementById("tablaEspecialidades");
 const buscador = document.getElementById("buscarEspecialidad");
 const filtro = document.getElementById("filtroEstado");
-
 const API = "especialidades_api.php";
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
 // Escapar texto antes de mostrarlo en la tabla
 function escaparHTML(valor) {
@@ -355,7 +357,8 @@ formulario.addEventListener("submit", async function(evento) {
         const respuesta = await fetch(API, {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
             },
             body: JSON.stringify(datos)
         });
@@ -437,7 +440,7 @@ function mostrarEspecialidades() {
 
                     <button
                         type="button"
-                        class="btn btn-sm ${e.estado === "Activa" ? "btn-outline-danger" : "btn-outline-success"} specialty-action"
+                        class="btn btn-sm ${e.estado === "Activa" ? "btn-outline-success" : "btn-outline-danger"} specialty-action"
                         onclick="cambiarEstado(${Number(e.id_especialidad)}, '${e.estado === "Activa" ? "Inactiva" : "Activa"}')"
                         title="${e.estado === "Activa" ? "Desactivar" : "Activar"}"
                         aria-label="${e.estado === "Activa" ? "Desactivar" : "Activar"} ${escaparHTML(e.nombre)}">
@@ -474,15 +477,12 @@ function editarEspecialidad(id) {
 
 // Activar o desactivar
 async function cambiarEstado(id, estado) {
-    const accion = estado === "Activa" ? "activar" : "desactivar";
-
-    if (!confirm(`¿Deseas ${accion} esta especialidad?`)) return;
-
     try {
         const respuesta = await fetch(API, {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
             },
             body: JSON.stringify({
                 accion: "estado",

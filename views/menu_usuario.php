@@ -42,38 +42,58 @@ require_once __DIR__ . '/sesion.php';
                 <i class="bi bi-grid me-2"></i> Dashboard
             </a>
         </li>
-        <li>
-            <a class="dropdown-item" href="pacientes.php">
-                <i class="bi bi-people me-2"></i> Pacientes
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item" href="medicos.php">
-                <i class="bi bi-person-badge me-2"></i> Médicos
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item" href="especialidades.php">
-                <i class="bi bi-clipboard2-pulse me-2"></i> Especialidades
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item" href="consultas.php">
-                <i class="bi bi-clipboard2-heart me-2"></i> Consultas
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item" href="citas.php">
-                <i class="bi bi-calendar-check me-2"></i> Citas médicas
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item" href="facturacion.php">
-                <i class="bi bi-receipt me-2"></i> Facturación
-            </a>
-        </li>
+        <?php if (in_array($rolCodigo, ['Administrador', 'Recepcionista'], true)): ?>
+            <li>
+                <a class="dropdown-item" href="pacientes.php">
+                    <i class="bi bi-people me-2"></i> Pacientes
+                </a>
+            </li>
+        <?php endif; ?>
+        <?php if ($rolCodigo === 'Administrador'): ?>
+            <li>
+                <a class="dropdown-item" href="medicos.php">
+                    <i class="bi bi-person-badge me-2"></i> Médicos
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="especialidades.php">
+                    <i class="bi bi-clipboard2-pulse me-2"></i> Especialidades
+                </a>
+            </li>
+        <?php endif; ?>
+        <?php if (in_array($rolCodigo, ['Administrador', 'Medico'], true)): ?>
+            <li>
+                <a class="dropdown-item" href="horarios.php">
+                    <i class="bi bi-clock-history me-2"></i> Horarios médicos
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="consultas.php">
+                    <i class="bi bi-clipboard2-heart me-2"></i> Consultas
+                </a>
+            </li>
+        <?php endif; ?>
+        <?php if (in_array($rolCodigo, ['Administrador', 'Recepcionista', 'Medico'], true)): ?>
+            <li>
+                <a class="dropdown-item" href="citas.php">
+                    <i class="bi bi-calendar-check me-2"></i> Citas médicas
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="calendario.php">
+                    <i class="bi bi-calendar-week me-2"></i> Calendario
+                </a>
+            </li>
+        <?php endif; ?>
+        <?php if ($rolCodigo === 'Administrador'): ?>
+            <li>
+                <a class="dropdown-item" href="facturacion.php">
+                    <i class="bi bi-receipt me-2"></i> Facturación
+                </a>
+            </li>
+        <?php endif; ?>
 
-        <?php if ($rolUsuario === 'Administrador'): ?>
+        <?php if ($rolCodigo === 'Administrador'): ?>
             <li>
                 <a class="dropdown-item" href="usuarios.php">
                     <i class="bi bi-person-gear me-2"></i> Gestión de usuarios

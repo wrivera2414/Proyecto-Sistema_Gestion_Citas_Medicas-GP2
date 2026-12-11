@@ -55,6 +55,7 @@ class AuthController {
         }
 
         session_regenerate_id(true);
+        unset($_SESSION['csrf_login']);
 
         $_SESSION['usuario'] = [
             "id" => $usuario['id'],

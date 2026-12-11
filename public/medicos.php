@@ -1,6 +1,7 @@
 
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
+exigirAdministrador();
 $paginaActual = basename($_SERVER['PHP_SELF']);
 ?>
 <!DOCTYPE html>
@@ -8,12 +9,13 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>MediCitas | Gestión de médicos</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <script src="js/tema.js?v=20261207-electric"></script>
-    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
+    <link rel="stylesheet" href="css/estilos.css?v=20261210-font-size">
 </head>
 
 <body>
@@ -101,7 +103,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
     <!-- CONTENIDO PRINCIPAL -->
 
-    <main class="main-content">
+    <main class="main-content directory-view">
 
         <header class="topbar">
 
@@ -406,6 +408,7 @@ let medicoEditando = null;
 let medicosCargados = false;
 
 const formulario = document.getElementById("formMedico");
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
 const tabla = document.getElementById("tablaMedicos");
 
@@ -613,7 +616,8 @@ formulario.addEventListener("submit", async function(evento) {
         const respuesta = await fetch("medicos_api.php", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
             },
             body: JSON.stringify(medico)
         });
@@ -848,7 +852,7 @@ function eliminarMedico(id) {
 
     medicoPendienteEliminar = Number(id);
     document.getElementById("mensajeConfirmarEliminarMedico").textContent =
-        `¿Deseas eliminar a ${medico.nombres} ${medico.apellidos}?`;
+        `¿Deseas eliminar a ${medico.nombres} ${medico.apellidos}? Se borrarán también sus citas atendidas, consultas, facturas, pagos, horarios e historial. Solo se permite si no tiene citas pendientes, confirmadas o canceladas.`;
     bootstrap.Modal.getOrCreateInstance(modalConfirmarEliminar).show();
 }
 
@@ -861,7 +865,8 @@ async function confirmarEliminarMedico() {
         const respuesta = await fetch("medicos_api.php", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
             },
             body: JSON.stringify({
                 accion: "eliminar",

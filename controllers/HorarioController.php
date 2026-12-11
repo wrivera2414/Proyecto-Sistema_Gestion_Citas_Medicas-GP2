@@ -13,9 +13,14 @@ class HorarioController
         $this->modelo = new HorarioModel(Database::getConnection());
     }
 
-    public function listar(): array
+    public function listar(?int $idMedico = null): array
     {
-        return $this->modelo->obtenerTodos();
+        return $this->modelo->obtenerTodos($idMedico);
+    }
+
+    public function idMedicoPorUsuario(int $idUsuario): ?int
+    {
+        return $this->modelo->idMedicoPorUsuario($idUsuario);
     }
 
     public function crear(array $entrada): array

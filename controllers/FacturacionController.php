@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/config/config.php';
+require_once dirname(__DIR__) . '/config/api_security.php';
 require_once dirname(__DIR__) . '/models/FacturaModel.php';
 require_once dirname(__DIR__) . '/models/PagoModel.php';
 
@@ -25,21 +26,34 @@ class FacturacionController
      */
     public function handleRequest(): never
     {
-        $method = resolveApiMethod(['GET', 'POST']);
+        $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if ($metodo !== 'GET' && $metodo !== 'POST') {
+            header('Allow: GET, POST');
+            $this->responderError('Método no permitido.', 405);
+        }
+
+        $errorAcceso = apiAccessError(
+            ['Administrador'],
+            $metodo === 'POST'
+        );
+        if ($errorAcceso !== null) {
+            $this->responderError($errorAcceso['message'], $errorAcceso['status']);
+        }
 
         try {
-            if ($method === 'GET') {
+            if ($metodo === 'GET') {
                 $this->handleGet($_GET);
             }
 
-            $payload = getRequestData();
+            $payload = $this->getRequestData();
             $this->handlePost($payload, $_GET);
         } catch (InvalidArgumentException $e) {
-            apiError($e->getMessage(), 400);
+            $this->responderError($e->getMessage(), 400);
         } catch (RuntimeException $e) {
-            apiError($e->getMessage(), 422);
+            $this->responderError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            apiError('Error interno del servidor: ' . $e->getMessage(), 500);
+            error_log('Error inesperado en FacturacionController: ' . $e->getMessage());
+            $this->responderError('Ocurrió un error interno al procesar la solicitud.', 500);
         }
     }
 
@@ -54,17 +68,17 @@ class FacturacionController
             case 'listar':
                 $estado = isset($query['estado']) ? trim((string) $query['estado']) : null;
                 $facturas = $this->facturaModel->obtenerTodas($estado);
-                apiSuccess($facturas, 'Listado de facturas obtenido.');
+                $this->responderExito($facturas, 'Listado de facturas obtenido.');
 
             case 'detalle':
             case 'obtener':
                 $idFactura = $this->requirePositiveInt($query, 'id_factura');
                 $factura = $this->facturaModel->obtenerPorId($idFactura);
                 if ($factura === null) {
-                    apiError('Factura no encontrada.', 404);
+                    $this->responderError('Factura no encontrada.', 404);
                 }
                 $factura['pagos'] = $this->pagoModel->listarPorFactura($idFactura);
-                apiSuccess($factura, 'Detalle de factura obtenido.');
+                $this->responderExito($factura, 'Detalle de factura obtenido.');
 
             case 'historial_paciente':
                 $idPaciente = $this->requirePositiveInt($query, 'id_paciente');
@@ -73,7 +87,7 @@ class FacturacionController
                     'facturas' => $this->facturaModel->listarHistorialPorPaciente($idPaciente),
                     'pagos' => $this->pagoModel->listarHistorialPorPaciente($idPaciente),
                 ];
-                apiSuccess($data, 'Historial financiero del paciente obtenido.');
+                $this->responderExito($data, 'Historial financiero del paciente obtenido.');
 
             case 'pagos':
                 if (isset($query['id_factura']) && $query['id_factura'] !== '') {
@@ -82,18 +96,18 @@ class FacturacionController
                 } else {
                     $pagos = $this->pagoModel->obtenerTodos();
                 }
-                apiSuccess($pagos, 'Listado de pagos obtenido.');
+                $this->responderExito($pagos, 'Listado de pagos obtenido.');
 
             case 'pago_detalle':
                 $idPago = $this->requirePositiveInt($query, 'id_pago');
                 $pago = $this->pagoModel->obtenerPorId($idPago);
                 if ($pago === null) {
-                    apiError('Pago no encontrado.', 404);
+                    $this->responderError('Pago no encontrado.', 404);
                 }
-                apiSuccess($pago, 'Detalle de pago obtenido.');
+                $this->responderExito($pago, 'Detalle de pago obtenido.');
 
             default:
-                apiError('Acción GET no válida.', 400);
+                $this->responderError('Acción GET no válida.', 400);
         }
     }
 
@@ -117,12 +131,16 @@ class FacturacionController
 
                 $idFactura = $this->facturaModel->crear($idCita, $total, $fechaFactura, $estado);
                 $factura = $this->facturaModel->obtenerPorId($idFactura);
-                apiSuccess(['id_factura' => $idFactura, 'factura' => $factura], 'Factura generada correctamente.', 201);
+                $this->responderExito(
+                    ['id_factura' => $idFactura, 'factura' => $factura],
+                    'Factura generada correctamente.',
+                    201
+                );
 
             case 'actualizar_factura':
                 $idFactura = $this->requirePositiveInt($body, 'id_factura');
                 if ($this->facturaModel->obtenerPorId($idFactura) === null) {
-                    apiError('Factura no encontrada.', 404);
+                    $this->responderError('Factura no encontrada.', 404);
                 }
                 $idCita = $this->requirePositiveInt($body, 'id_cita');
                 $fechaFactura = $this->requireDate($body, 'fecha_factura');
@@ -130,24 +148,30 @@ class FacturacionController
                 $estado = $this->requireString($body, 'estado');
 
                 $this->facturaModel->actualizar($idFactura, $idCita, $fechaFactura, $total, $estado);
-                apiSuccess($this->facturaModel->obtenerPorId($idFactura), 'Factura actualizada correctamente.');
+                $this->responderExito(
+                    $this->facturaModel->obtenerPorId($idFactura),
+                    'Factura actualizada correctamente.'
+                );
 
             case 'cambiar_estado':
                 $idFactura = $this->requirePositiveInt($body, 'id_factura');
                 if ($this->facturaModel->obtenerPorId($idFactura) === null) {
-                    apiError('Factura no encontrada.', 404);
+                    $this->responderError('Factura no encontrada.', 404);
                 }
                 $estado = $this->requireString($body, 'estado');
 
                 $this->facturaModel->cambiarEstado($idFactura, $estado);
-                apiSuccess($this->facturaModel->obtenerPorId($idFactura), 'Estado de la factura actualizado.');
+                $this->responderExito(
+                    $this->facturaModel->obtenerPorId($idFactura),
+                    'Estado de la factura actualizado.'
+                );
 
             case 'eliminar_factura':
                 $idFactura = $this->requirePositiveInt($body, 'id_factura');
                 if (!$this->facturaModel->eliminar($idFactura)) {
-                    apiError('Factura no encontrada.', 404);
+                    $this->responderError('Factura no encontrada.', 404);
                 }
-                apiSuccess(['id_factura' => $idFactura], 'Factura eliminada correctamente.');
+                $this->responderExito(['id_factura' => $idFactura], 'Factura eliminada correctamente.');
 
             case 'registrar_pago':
                 $idFactura = $this->requirePositiveInt($body, 'id_factura');
@@ -156,7 +180,7 @@ class FacturacionController
                 $fechaPago = $this->optionalDate($body, 'fecha_pago');
 
                 $idPago = $this->pagoModel->registrarPago($idFactura, $monto, $metodoPago, $fechaPago);
-                apiSuccess([
+                $this->responderExito([
                     'id_pago' => $idPago,
                     'pago' => $this->pagoModel->obtenerPorId($idPago),
                     'factura' => $this->facturaModel->obtenerPorId($idFactura),
@@ -170,20 +194,70 @@ class FacturacionController
                 $metodoPago = $this->requireString($body, 'metodo_pago');
 
                 if (!$this->pagoModel->actualizar($idPago, $idFactura, $fechaPago, $monto, $metodoPago)) {
-                    apiError('Pago no encontrado.', 404);
+                    $this->responderError('Pago no encontrado.', 404);
                 }
-                apiSuccess($this->pagoModel->obtenerPorId($idPago), 'Pago actualizado correctamente.');
+                $this->responderExito(
+                    $this->pagoModel->obtenerPorId($idPago),
+                    'Pago actualizado correctamente.'
+                );
 
             case 'eliminar_pago':
                 $idPago = $this->requirePositiveInt($body, 'id_pago');
                 if (!$this->pagoModel->eliminar($idPago)) {
-                    apiError('Pago no encontrado.', 404);
+                    $this->responderError('Pago no encontrado.', 404);
                 }
-                apiSuccess(['id_pago' => $idPago], 'Pago eliminado correctamente.');
+                $this->responderExito(['id_pago' => $idPago], 'Pago eliminado correctamente.');
 
             default:
-                apiError('Acción POST no válida.', 400);
+                $this->responderError('Acción POST no válida.', 400);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function responderExito(array $data, string $mensaje, int $status = 200): never
+    {
+        jsonResponse([
+            'ok' => true,
+            'success' => true,
+            'mensaje' => $mensaje,
+            'message' => $mensaje,
+            'data' => $data,
+        ], $status);
+    }
+
+    private function responderError(string $mensaje, int $status): never
+    {
+        jsonResponse([
+            'ok' => false,
+            'success' => false,
+            'mensaje' => $mensaje,
+            'message' => $mensaje,
+        ], $status);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getRequestData(): array
+    {
+        $contenido = file_get_contents('php://input');
+        if (!is_string($contenido) || trim($contenido) === '') {
+            throw new InvalidArgumentException('El cuerpo de la solicitud está vacío.');
+        }
+
+        try {
+            $datos = json_decode($contenido, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            throw new InvalidArgumentException('El cuerpo JSON no es válido.', 0, $error);
+        }
+
+        if (!is_array($datos)) {
+            throw new InvalidArgumentException('El cuerpo JSON debe ser un objeto.');
+        }
+
+        return $datos;
     }
 
     /**

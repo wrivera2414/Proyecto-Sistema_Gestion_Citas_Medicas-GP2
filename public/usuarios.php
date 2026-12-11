@@ -19,30 +19,37 @@ $mensaje = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    $accion = $_POST['accion'] ?? '';
-
-    if ($accion === 'crear') {
-        $resultado = $controlador->crear($_POST);
-
-    } elseif ($accion === 'editar') {
-        $resultado = $controlador->editar($_POST);
-
-    } elseif ($accion === 'estado') {
-        $resultado = $controlador->cambiarEstado($_POST);
-
+    $token = $_SESSION['csrf_token'] ?? null;
+    $tokenEnviado = $_POST['csrf_token'] ?? '';
+    if (!is_string($token) || $token === '' || !is_string($tokenEnviado)
+        || !hash_equals($token, $tokenEnviado)) {
+        http_response_code(403);
+        $error = 'La sesión de seguridad venció. Recarga la página e inténtalo nuevamente.';
     } else {
-        $resultado = [
-            'error' => true,
-            'mensaje' => 'Acción no válida.'
-        ];
-    }
+        $accion = $_POST['accion'] ?? '';
 
-    if ($resultado['error']) {
-        $error = $resultado['mensaje'];
-    } else {
-        header('Location: usuarios.php?mensaje=' . urlencode($resultado['mensaje']));
-        exit;
+        if ($accion === 'crear') {
+            $resultado = $controlador->crear($_POST);
+
+        } elseif ($accion === 'editar') {
+            $resultado = $controlador->editar($_POST);
+
+        } elseif ($accion === 'estado') {
+            $resultado = $controlador->cambiarEstado($_POST);
+
+        } else {
+            $resultado = [
+                'error' => true,
+                'mensaje' => 'Acción no válida.'
+            ];
+        }
+
+        if ($resultado['error']) {
+            $error = $resultado['mensaje'];
+        } else {
+            header('Location: usuarios.php?mensaje=' . urlencode($resultado['mensaje']));
+            exit;
+        }
     }
 }
 
@@ -61,6 +68,7 @@ function escapar($valor): string
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= escapar($csrfToken) ?>">
     <title>MediCitas | Gestión de usuarios</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -109,6 +117,7 @@ function escapar($valor): string
                     </h5>
 
                     <form method="POST">
+                        <input type="hidden" name="csrf_token" value="<?= escapar($csrfToken) ?>">
                         <input type="hidden" name="accion" value="crear">
 
                         <div class="row g-3">
@@ -218,6 +227,7 @@ function escapar($valor): string
 
                                             <?php if ((int)$u['id_usuario'] !== (int)$usuarioId): ?>
                                                 <form method="POST" class="d-inline">
+                                                    <input type="hidden" name="csrf_token" value="<?= escapar($csrfToken) ?>">
                                                     <input type="hidden" name="accion" value="estado">
                                                     <input type="hidden" name="id_usuario"
                                                            value="<?= (int)$u['id_usuario'] ?>">
@@ -246,6 +256,7 @@ function escapar($valor): string
                                             <div class="modal-content">
 
                                                 <form method="POST">
+                                                    <input type="hidden" name="csrf_token" value="<?= escapar($csrfToken) ?>">
 
                                                     <div class="modal-header">
                                                         <h5 class="modal-title">Editar usuario</h5>

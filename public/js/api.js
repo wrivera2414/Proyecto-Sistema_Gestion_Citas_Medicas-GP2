@@ -63,6 +63,10 @@ const AppApi = (() => {
 
         if (method === 'POST') {
             fetchOptions.headers['Content-Type'] = 'application/json';
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+            if (csrfToken) {
+                fetchOptions.headers['X-CSRF-Token'] = csrfToken;
+            }
             fetchOptions.body = JSON.stringify(params);
         }
 

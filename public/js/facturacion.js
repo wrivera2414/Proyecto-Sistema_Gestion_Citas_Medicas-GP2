@@ -44,7 +44,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>
                         <div class="actions-cell">
                             <button type="button" class="btn btn-secondary btn-sm" data-accion="ver" data-id="${Number(f.id_factura)}">Detalle</button>
-                            <button type="button" class="btn btn-secondary btn-sm" data-accion="estado" data-id="${Number(f.id_factura)}" data-estado="Pagada">Pagada</button>
                             <button type="button" class="btn btn-danger btn-sm" data-accion="estado" data-id="${Number(f.id_factura)}" data-estado="Anulada">Anular</button>
                         </div>
                     </td>

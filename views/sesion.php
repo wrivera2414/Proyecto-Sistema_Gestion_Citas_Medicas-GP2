@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/config/api_security.php';
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
+}
+
+if (!headers_sent()) {
+    header('Cache-Control: no-store, private');
 }
 
 // Si no hay sesión activa, redirige al login (cambia 'login.php' si tu archivo se llama distinto, ej. 'index.php')
@@ -12,9 +18,13 @@ if (!isset($_SESSION['usuario']) || !is_array($_SESSION['usuario'])) {
     exit;
 }
 
+$_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
+$csrfToken = $_SESSION['csrf_token'];
+
 $paginaActual  = basename($_SERVER['PHP_SELF']);
 $usuario       = $_SESSION['usuario'];
 $usuarioId     = $usuario['id'] ?? null;
+$rolCodigo     = rolCanonico($usuario);
 $nombreUsuario = trim((string) ($usuario['nombre'] ?? 'Usuario'));
 $correoUsuario = trim((string) ($usuario['correo'] ?? ''));
 $rolIdUsuario  = $usuario['rol_id'] ?? null;
@@ -49,8 +59,8 @@ $rolMayuscula = function_exists('mb_strtoupper')
  */
 function esAdministrador(): bool
 {
-    return isset($_SESSION['usuario']['rol'])
-        && $_SESSION['usuario']['rol'] === 'Administrador';
+    return isset($_SESSION['usuario']) && is_array($_SESSION['usuario'])
+        && rolCanonico($_SESSION['usuario']) === 'Administrador';
 }
 
 /**
@@ -58,8 +68,20 @@ function esAdministrador(): bool
  */
 function exigirAdministrador(): void
 {
-    if (!esAdministrador()) {
-        http_response_code(403);
-        exit('Acceso denegado. No tienes permisos para realizar esta acción.');
+    exigirRoles(['Administrador']);
+}
+
+/**
+ * Restricts access to a list of authenticated roles.
+ *
+ * @param list<string> $roles
+ */
+function exigirRoles(array $roles): void
+{
+    $usuario = $_SESSION['usuario'] ?? [];
+    $rolesCanonicos = array_map('normalizarNombreRol', $roles);
+    if (!is_array($usuario) || !in_array(rolCanonico($usuario), $rolesCanonicos, true)) {
+        header('Location: menu.php');
+        exit;
     }
-}    
+}

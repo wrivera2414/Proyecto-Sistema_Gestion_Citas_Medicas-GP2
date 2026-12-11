@@ -57,13 +57,21 @@ class DashboardModel
     }
 
     /**
-     * Obtiene el conteo de citas agrupadas por estado (pendientes vs. completadas/atendidas).
+     * Obtiene el conteo de citas por estado con filtros opcionales de fecha y médico.
      *
      * @return array<string, mixed>
      */
-    public function obtenerCitasPendientesVsCompletadas(?string $fechaInicio = null, ?string $fechaFin = null): array
+    public function obtenerCitasPendientesVsCompletadas(
+        ?string $fechaInicio = null,
+        ?string $fechaFin = null,
+        ?int $idMedico = null
+    ): array
     {
         [$where, $params] = $this->construirFiltroFechas('fecha', $fechaInicio, $fechaFin);
+        if ($idMedico !== null) {
+            $where .= $where === '' ? 'WHERE id_medico = :id_medico' : ' AND id_medico = :id_medico';
+            $params[':id_medico'] = $idMedico;
+        }
 
         $sql = "SELECT estado, COUNT(*) AS total
                 FROM citas
@@ -104,6 +112,35 @@ class DashboardModel
     }
 
     /**
+     * Obtiene las citas del día con los nombres y la especialidad para el dashboard.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function obtenerCitasDelDia(string $fecha, ?int $idMedico = null): array
+    {
+        $sql = "SELECT c.id_cita, c.fecha, c.hora, c.estado,
+                       CONCAT(p.nombres, ' ', p.apellidos) AS paciente,
+                       CONCAT(m.nombres, ' ', m.apellidos) AS medico,
+                       COALESCE(e.nombre, 'Sin especialidad') AS especialidad
+                FROM citas c
+                INNER JOIN pacientes p ON p.id_paciente = c.id_paciente
+                INNER JOIN medicos m ON m.id_medico = c.id_medico
+                LEFT JOIN especialidades e ON e.id_especialidad = m.id_especialidad
+                WHERE c.fecha = :fecha";
+        $params = [':fecha' => $fecha];
+
+        if ($idMedico !== null) {
+            $sql .= ' AND c.id_medico = :id_medico';
+            $params[':id_medico'] = $idMedico;
+        }
+
+        $stmt = $this->pdo->prepare($sql . ' ORDER BY c.hora ASC, c.id_cita ASC LIMIT 8');
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
      * Obtiene los ingresos del mes agrupados por método de pago.
      *
      * @return array<int, array<string, mixed>>
@@ -138,9 +175,17 @@ class DashboardModel
      *
      * @return array<int, array<string, mixed>>
      */
-    public function obtenerCitasPorEspecialidad(?string $fechaInicio = null, ?string $fechaFin = null): array
+    public function obtenerCitasPorEspecialidad(
+        ?string $fechaInicio = null,
+        ?string $fechaFin = null,
+        ?int $idMedico = null
+    ): array
     {
         [$where, $params] = $this->construirFiltroFechas('c.fecha', $fechaInicio, $fechaFin);
+        if ($idMedico !== null) {
+            $where .= $where === '' ? 'WHERE c.id_medico = :id_medico' : ' AND c.id_medico = :id_medico';
+            $params[':id_medico'] = $idMedico;
+        }
 
         $sql = "SELECT
                     e.id_especialidad,
@@ -154,6 +199,31 @@ class DashboardModel
                 ORDER BY total_citas DESC, e.nombre ASC";
 
         $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Obtiene el conteo diario de citas dentro de un rango, opcionalmente por médico.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function obtenerCitasPorDia(string $fechaInicio, string $fechaFin, ?int $idMedico = null): array
+    {
+        [$where, $params] = $this->construirFiltroFechas('fecha', $fechaInicio, $fechaFin);
+        if ($idMedico !== null) {
+            $where .= $where === '' ? 'WHERE id_medico = :id_medico' : ' AND id_medico = :id_medico';
+            $params[':id_medico'] = $idMedico;
+        }
+
+        $stmt = $this->pdo->prepare(
+            "SELECT fecha, COUNT(*) AS total
+             FROM citas
+             {$where}
+             GROUP BY fecha
+             ORDER BY fecha ASC"
+        );
         $stmt->execute($params);
 
         return $stmt->fetchAll();
@@ -241,7 +311,7 @@ class DashboardModel
     /**
      * Construye una cláusula WHERE opcional por rango de fechas usando parámetros preparados.
      *
-     * @return array{0: string, 1: array<string, string>}
+     * @return array{0: string, 1: array<string, string|int>}
      */
     private function construirFiltroFechas(string $columna, ?string $fechaInicio, ?string $fechaFin): array
     {

@@ -1,6 +1,19 @@
 <?php
 
 header("Content-Type: application/json; charset=UTF-8");
+header('Cache-Control: no-store');
+
+require_once dirname(__DIR__) . '/config/api_security.php';
+
+$errorAcceso = apiAccessError(['Administrador']);
+if ($errorAcceso !== null) {
+    http_response_code($errorAcceso['status']);
+    echo json_encode([
+        'error' => true,
+        'mensaje' => $errorAcceso['message'],
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 require_once __DIR__ . '/rolescontroller.php';
 

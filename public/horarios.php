@@ -1,7 +1,9 @@
 
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
-exigirAdministrador();
+exigirRoles(['Administrador', 'Medico']);
+$esAdministrador = esAdministrador();
+$esMedico = $rolCodigo === 'Medico';
 
 $paginaActual = basename($_SERVER['PHP_SELF']);
 ?>
@@ -10,6 +12,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>MediCitas | Horarios médicos</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -113,47 +116,61 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                 <span>Dashboard</span>
             </a>
 
-            <a href="pacientes.php"
-               class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
-                <i class="bi bi-people"></i>
-                <span>Pacientes</span>
-            </a>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Recepcionista'], true)): ?>
+                <a href="pacientes.php"
+                   class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
+                    <i class="bi bi-people"></i>
+                    <span>Pacientes</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="medicos.php"
-               class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
-                <i class="bi bi-person-badge"></i>
-                <span>Médicos</span>
-            </a>
+            <?php if ($rolCodigo === 'Administrador'): ?>
+                <a href="medicos.php"
+                   class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
+                    <i class="bi bi-person-badge"></i>
+                    <span>Médicos</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="horarios.php"
-               class="menu-link <?= $paginaActual === 'horarios.php' ? 'active' : '' ?>">
-                <i class="bi bi-clock-history"></i>
-                <span>Horarios médicos</span>
-            </a>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Medico'], true)): ?>
+                <a href="horarios.php"
+                   class="menu-link <?= $paginaActual === 'horarios.php' ? 'active' : '' ?>">
+                    <i class="bi bi-clock-history"></i>
+                    <span>Horarios médicos</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="especialidades.php"
-               class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-pulse"></i>
-                <span>Especialidades</span>
-            </a>
+            <?php if ($rolCodigo === 'Administrador'): ?>
+                <a href="especialidades.php"
+                   class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
+                    <i class="bi bi-clipboard2-pulse"></i>
+                    <span>Especialidades</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="consultas.php"
-               class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-heart"></i>
-                <span>Consultas</span>
-            </a>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Medico'], true)): ?>
+                <a href="consultas.php"
+                   class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
+                    <i class="bi bi-clipboard2-heart"></i>
+                    <span>Consultas</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="citas.php"
-               class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
-                <i class="bi bi-calendar2-check"></i>
-                <span>Citas médicas</span>
-            </a>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Recepcionista', 'Medico'], true)): ?>
+                <a href="citas.php"
+                   class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
+                    <i class="bi bi-calendar2-check"></i>
+                    <span>Citas médicas</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="facturacion.php"
-               class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
-                <i class="bi bi-receipt"></i>
-                <span>Facturación</span>
-            </a>
+            <?php if ($rolCodigo === 'Administrador'): ?>
+                <a href="facturacion.php"
+                   class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
+                    <i class="bi bi-receipt"></i>
+                    <span>Facturación</span>
+                </a>
+            <?php endif; ?>
 
         </nav>
 
@@ -174,8 +191,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
         <header class="topbar">
 
             <div>
-                <h5>Horarios médicos</h5>
-                <p>Administra los días y las horas de atención de los médicos</p>
+                <h5><?= $esMedico ? 'Mi horario médico' : 'Horarios médicos' ?></h5>
+                <p><?= $esMedico ? 'Consulta tu disponibilidad laboral' : 'Administra los días y las horas de atención de los médicos' ?></p>
             </div>
 
             <div class="topbar-actions">
@@ -196,20 +213,22 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
                 <div>
                     <h5>Agenda de disponibilidad</h5>
-                    <p>Define los horarios de atención por médico y día de la semana</p>
+                    <p><?= $esMedico ? 'Consulta los días y horas asignados a tu perfil' : 'Define los horarios de atención por médico y día de la semana' ?></p>
                 </div>
 
-                <button
-                    type="button"
-                    class="btn-primary-custom"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalHorario"
-                    onclick="nuevoHorario()">
+                <?php if ($esAdministrador): ?>
+                    <button
+                        type="button"
+                        class="btn-primary-custom"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalHorario"
+                        onclick="nuevoHorario()">
 
-                    <i class="bi bi-plus-lg"></i>
-                    Nuevo horario
+                        <i class="bi bi-plus-lg"></i>
+                        Nuevo horario
 
-                </button>
+                    </button>
+                <?php endif; ?>
 
             </div>
 
@@ -299,7 +318,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                             <th>HORA DE INICIO</th>
                             <th>HORA DE FINALIZACIÓN</th>
                             <th>DURACIÓN</th>
-                            <th>ACCIONES</th>
+                            <th><?= $esAdministrador ? 'ACCIONES' : 'ACCESO' ?></th>
                         </tr>
                     </thead>
 
@@ -558,6 +577,8 @@ let horarioEditando = null;
 let horarioPendienteEliminar = null;
 
 const formulario = document.getElementById("formHorario");
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+const puedeGestionarHorarios = <?= $esAdministrador ? 'true' : 'false' ?>;
 const tabla = document.getElementById("tablaHorarios");
 const buscador = document.getElementById("buscarHorario");
 const filtroDia = document.getElementById("filtroDia");
@@ -778,7 +799,8 @@ formulario.addEventListener("submit", async function(evento) {
         const respuesta = await fetch("horarios_api.php", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
             },
             body: JSON.stringify({
                 accion: accion,
@@ -922,18 +944,9 @@ function mostrarHorarios(errorCarga = "") {
         return;
     }
 
-    tabla.innerHTML = resultados.map(h => `
-        <tr>
-            <td><strong>#${h.id}</strong></td>
-            <td>${escaparHTML(obtenerNombreMedico(h.idMedico))}</td>
-            <td>${escaparHTML(formatoFecha(h.fechaAtencion))}</td>
-            <td>
-                <span class="day-badge">${escaparHTML(h.dia)}</span>
-            </td>
-            <td class="schedule-time">${formatoHora(h.horaInicio)}</td>
-            <td class="schedule-time">${formatoHora(h.horaFin)}</td>
-            <td>${calcularDuracion(h.horaInicio, h.horaFin)}</td>
-            <td>
+    tabla.innerHTML = resultados.map(h => {
+        const acciones = puedeGestionarHorarios
+            ? `<td>
                 <button
                     type="button"
                     class="btn btn-sm btn-outline-primary me-1"
@@ -948,9 +961,22 @@ function mostrarHorarios(errorCarga = "") {
                     title="Eliminar">
                     <i class="bi bi-trash"></i>
                 </button>
-            </td>
-        </tr>
-    `).join("");
+            </td>`
+            : '<td><span class="text-muted">Solo lectura</span></td>';
+
+        return `
+            <tr>
+                <td><strong>#${h.id}</strong></td>
+                <td>${escaparHTML(obtenerNombreMedico(h.idMedico))}</td>
+                <td>${escaparHTML(formatoFecha(h.fechaAtencion))}</td>
+                <td><span class="day-badge">${escaparHTML(h.dia)}</span></td>
+                <td class="schedule-time">${formatoHora(h.horaInicio)}</td>
+                <td class="schedule-time">${formatoHora(h.horaFin)}</td>
+                <td>${calcularDuracion(h.horaInicio, h.horaFin)}</td>
+                ${acciones}
+            </tr>
+        `;
+    }).join("");
 }
 
 function obtenerNombreMedico(idMedico) {
@@ -1001,7 +1027,8 @@ async function confirmarEliminarHorario() {
         const respuesta = await fetch("horarios_api.php", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
             },
             body: JSON.stringify({
                 accion: "eliminar",

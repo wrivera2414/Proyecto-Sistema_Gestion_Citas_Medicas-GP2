@@ -1,18 +1,33 @@
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
 require_once dirname(__DIR__) . '/models/CitaModel.php';
-if (!in_array($rolUsuario, CitaModel::ROLES_AGENDA, true)) {
-    http_response_code(403);
-    exit('Tu rol no permite gestionar citas.');
+$esMedico = $rolCodigo === 'Medico';
+if (!in_array($rolCodigo, CitaModel::ROLES_AGENDA, true) && !$esMedico) {
+    header('Location: menu.php');
+    exit;
 }
 $_SESSION['csrf_citas'] ??= bin2hex(random_bytes(32));
 $tokenCitas = $_SESSION['csrf_citas'];
+$opcionesPacientes = [];
+$opcionesMedicos = [];
+$errorOpcionesCita = '';
+if (!$esMedico) {
+    try {
+        $modeloCita = new CitaModel(Database::getConnection());
+        $opcionesPacientes = $modeloCita->opcionesPacientes();
+        $opcionesMedicos = $modeloCita->opcionesMedicos();
+    } catch (Throwable $error) {
+        error_log('No se pudieron cargar pacientes y médicos para la agenda: ' . get_class($error) . ' (' . $error->getCode() . ')');
+        $errorOpcionesCita = 'No se pudieron cargar los pacientes y médicos. Recarga la página o verifica la conexión a la base de datos.';
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>MediCitas | Gestión de citas</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -111,7 +126,7 @@ $tokenCitas = $_SESSION['csrf_citas'];
     </style>
 </head>
 
-<body>
+<body data-solo-lectura="<?= $esMedico ? 'true' : 'false' ?>">
 
 <div class="app-container">
 
@@ -124,8 +139,8 @@ $tokenCitas = $_SESSION['csrf_citas'];
         <header class="topbar">
 
             <div>
-                <h5>Gestión de citas médicas</h5>
-                <p>Organiza y administra las citas de los pacientes</p>
+                <h5><?= $esMedico ? 'Mis citas médicas' : 'Gestión de citas médicas' ?></h5>
+                <p><?= $esMedico ? 'Consulta las citas asignadas a tu perfil médico' : 'Organiza y administra las citas de los pacientes' ?></p>
             </div>
 
             <div class="topbar-actions">
@@ -145,21 +160,23 @@ $tokenCitas = $_SESSION['csrf_citas'];
             <div class="section-header">
 
                 <div>
-                    <h5>Agenda de citas</h5>
-                    <p>Programa, consulta y administra las citas médicas</p>
+                    <h5><?= $esMedico ? 'Citas asignadas' : 'Agenda de citas' ?></h5>
+                    <p><?= $esMedico ? 'Solo puedes consultar las citas asignadas a ti' : 'Programa, consulta y administra las citas médicas' ?></p>
                 </div>
 
-                <button
-                    type="button"
-                    class="btn-primary-custom"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalCita"
-                    onclick="nuevaCita()">
+                <?php if (!$esMedico): ?>
+                    <button
+                        type="button"
+                        class="btn-primary-custom"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalCita"
+                        onclick="nuevaCita()">
 
-                    <i class="bi bi-plus-lg"></i>
-                    Nueva cita
+                        <i class="bi bi-plus-lg"></i>
+                        Nueva cita
 
-                </button>
+                    </button>
+                <?php endif; ?>
 
             </div>
 
@@ -273,7 +290,7 @@ $tokenCitas = $_SESSION['csrf_citas'];
                             <th>HORARIO</th>
                             <th>MOTIVO</th>
                             <th>ESTADO</th>
-                            <th>ACCIONES</th>
+                            <th><?= $esMedico ? 'VISTA' : 'ACCIONES' ?></th>
                         </tr>
                     </thead>
 
@@ -351,33 +368,65 @@ $tokenCitas = $_SESSION['csrf_citas'];
                         <div class="col-md-6">
 
                             <label for="idPaciente" class="form-label">
-                                ID del paciente *
+                                Paciente *
                             </label>
 
-                            <input
-                                type="number"
+                            <select
                                 id="idPaciente"
-                                class="form-control"
-                                min="1"
-                                required
-                                placeholder="ID del paciente">
+                                class="form-select"
+                                required>
+                                <?php if ($opcionesPacientes === []): ?>
+                                    <option value="">No hay pacientes registrados</option>
+                                <?php else: ?>
+                                    <option value="">Seleccione un paciente</option>
+                                    <?php foreach ($opcionesPacientes as $paciente): ?>
+                                        <option value="<?= (int) $paciente['id_paciente'] ?>">
+                                            #<?= (int) $paciente['id_paciente'] ?> · <?= htmlspecialchars(
+                                                $paciente['nombres'] . ' ' . $paciente['apellidos'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </select>
 
                         </div>
 
                         <div class="col-md-6">
 
                             <label for="idMedico" class="form-label">
-                                ID del médico *
+                                Médico *
                             </label>
 
-                            <input
-                                type="number"
+                            <select
                                 id="idMedico"
-                                class="form-control"
-                                min="1"
-                                required
-                                placeholder="ID del médico">
+                                class="form-select"
+                                required>
+                                <?php if ($opcionesMedicos === []): ?>
+                                    <option value="">No hay médicos registrados</option>
+                                <?php else: ?>
+                                    <option value="">Seleccione un médico</option>
+                                    <?php foreach ($opcionesMedicos as $medico): ?>
+                                        <option value="<?= (int) $medico['id_medico'] ?>">
+                                            #<?= (int) $medico['id_medico'] ?> · <?= htmlspecialchars(
+                                                $medico['nombres'] . ' ' . $medico['apellidos'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?> · <?= htmlspecialchars($medico['especialidad'], ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </select>
 
+                        </div>
+
+                        <div class="col-12">
+                            <p id="errorOpcionesCita" class="text-danger mb-0" role="alert"><?= htmlspecialchars(
+                                $errorOpcionesCita,
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?></p>
                         </div>
 
                         <div class="col-md-6">
@@ -402,7 +451,7 @@ $tokenCitas = $_SESSION['csrf_citas'];
 
                             <input
                                 type="time"
-                                id="horaInicio" step="1"
+                                id="horaInicio" step="60"
                                 class="form-control"
                                 required>
 
@@ -416,10 +465,16 @@ $tokenCitas = $_SESSION['csrf_citas'];
 
                             <input
                                 type="time"
-                                id="horaFin" step="1"
+                                id="horaFin" step="60"
                                 class="form-control"
                                 required>
 
+                        </div>
+
+                        <div class="col-12">
+                            <small id="disponibilidadMedico" class="form-text text-muted" role="status">
+                                Selecciona un médico para consultar sus días y horas disponibles.
+                            </small>
                         </div>
 
                         <div class="col-12">
@@ -480,6 +535,57 @@ $tokenCitas = $_SESSION['csrf_citas'];
 
     </div>
 
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div
+        id="toastConfirmarCancelarCita"
+        class="toast border-0 shadow"
+        data-bs-autohide="false"
+        role="alertdialog"
+        aria-live="assertive"
+        aria-atomic="true"
+        aria-labelledby="tituloConfirmarCancelarCita"
+        aria-describedby="textoConfirmarCancelarCita">
+        <div class="toast-header">
+            <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+            <strong class="me-auto" id="tituloConfirmarCancelarCita">Confirmar cancelación</strong>
+            <button
+                type="button"
+                id="cerrarConfirmacionCancelarCita"
+                class="btn-close"
+                aria-label="Cerrar">
+            </button>
+        </div>
+        <div class="toast-body">
+            <p id="textoConfirmarCancelarCita" class="mb-3"></p>
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" id="botonNoCancelarCita" class="btn btn-sm btn-light">
+                    Volver
+                </button>
+                <button type="button" id="botonConfirmarCancelarCita" class="btn btn-sm btn-danger">
+                    Cancelar cita
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div
+        id="toastResultadoCita"
+        class="toast align-items-center text-bg-success border-0 mt-2"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="mensajeToastCita"></div>
+            <button
+                type="button"
+                class="btn-close btn-close-white me-2 m-auto"
+                data-bs-dismiss="toast"
+                aria-label="Cerrar">
+            </button>
+        </div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

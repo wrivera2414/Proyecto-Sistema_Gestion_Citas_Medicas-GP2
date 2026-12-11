@@ -26,11 +26,16 @@ class Database
         $user = self::setting('DB_USER', $env) ?? '';
         $password = self::setting('DB_PASS', $env);
         $sslCa = self::setting('DB_SSL_CA', $env) ?? '';
+        $sslMode = self::setting('DB_SSL_MODE', $env) ?? 'required';
 
         if ($host === '' || $dbName === '' || $user === '' || $password === null) {
             throw new RuntimeException(
                 'Falta configurar DB_HOST, DB_NAME, DB_USER o DB_PASS en .env o config/config.local.php.'
             );
+        }
+
+        if (!in_array($sslMode, ['required', 'disabled'], true)) {
+            throw new RuntimeException('DB_SSL_MODE debe ser required o disabled.');
         }
 
         if (!ctype_digit($portValue) || (int)$portValue < 1 || (int)$portValue > 65535) {
@@ -39,8 +44,11 @@ class Database
 
         $isLocal = in_array(strtolower($host), ['localhost', '127.0.0.1', '::1'], true);
 
-        if (!$isLocal && $sslCa === '') {
-            throw new RuntimeException('Configura DB_SSL_CA para conectar de forma segura a TiDB Cloud.');
+        if (!$isLocal && $sslMode === 'required' && $sslCa === '') {
+            throw new RuntimeException('Configura DB_SSL_CA para conectar de forma segura al servidor MySQL remoto.');
+        }
+        if ($sslMode === 'disabled' && $sslCa !== '') {
+            throw new RuntimeException('Vacía DB_SSL_CA cuando DB_SSL_MODE está desactivado.');
         }
 
         $options = [
@@ -91,11 +99,11 @@ class Database
             return $value;
         }
 
-        if (array_key_exists($name, $env)) {
-            return $env[$name];
+        if (defined($name)) {
+            return (string)constant($name);
         }
 
-        return defined($name) ? (string)constant($name) : null;
+        return $env[$name] ?? null;
     }
 
     /**

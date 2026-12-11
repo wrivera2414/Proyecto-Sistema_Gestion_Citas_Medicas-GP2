@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/config/database.php';
+require_once __DIR__ . '/MedicoModel.php';
 
 class HorarioModel
 {
@@ -10,7 +11,7 @@ class HorarioModel
     {
     }
 
-    public function obtenerTodos(): array
+    public function obtenerTodos(?int $idMedico = null): array
     {
         $sql = 'SELECT h.id_horario, h.id_medico, h.dia_semana,
                        h.fecha_atencion, h.hora_inicio, h.hora_fin,
@@ -18,10 +19,21 @@ class HorarioModel
                        e.nombre AS especialidad
                 FROM horarios h
                 INNER JOIN medicos m ON m.id_medico = h.id_medico
-                INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad
-                ORDER BY h.fecha_atencion, h.dia_semana, h.hora_inicio';
+                INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad';
+        if ($idMedico !== null) {
+            $sql .= ' WHERE h.id_medico = ?';
+        }
+        $sql .= ' ORDER BY h.fecha_atencion, h.dia_semana, h.hora_inicio';
 
-        return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($idMedico === null ? [] : [$idMedico]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function idMedicoPorUsuario(int $idUsuario): ?int
+    {
+        return (new MedicoModel($this->db))->obtenerIdPorUsuario($idUsuario);
     }
 
     public function existe(int $idHorario): bool

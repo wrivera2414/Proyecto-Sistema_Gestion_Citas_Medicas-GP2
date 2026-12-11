@@ -55,7 +55,10 @@ document.addEventListener('DOMContentLoaded', () => {
   async function solicitar(url, opciones) {
     let respuesta;
     try {
-      respuesta = await fetch(url, opciones);
+      const headers = new Headers(opciones.headers || {});
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      headers.set('X-CSRF-Token', csrfToken);
+      respuesta = await fetch(url, { ...opciones, headers });
     } catch (error) {
       throw new Error('No se pudo conectar con el servidor. Verifica tu conexión e inténtalo de nuevo.');
     }

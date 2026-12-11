@@ -29,25 +29,71 @@ class FacturaModel
         ?string $fechaFactura = null,
         string $estado = 'Pendiente'
     ): int {
-        if ($total < 0) {
-            throw new InvalidArgumentException('El total de la factura no puede ser negativo.');
+        if ($total <= 0) {
+            throw new InvalidArgumentException('El total de la factura debe ser mayor que cero.');
         }
 
         $estadoNormalizado = self::normalizarEstado($estado);
+        if ($estadoNormalizado !== 'Pendiente') {
+            throw new InvalidArgumentException('Las facturas nuevas deben crearse en estado Pendiente.');
+        }
+
         $fecha = $fechaFactura ?? date('Y-m-d');
 
-        $sql = 'INSERT INTO facturas (id_cita, fecha_factura, total, estado)
-                VALUES (:id_cita, :fecha_factura, :total, :estado)';
+        $transaccionPropia = !$this->pdo->inTransaction();
+        if ($transaccionPropia) {
+            $this->pdo->beginTransaction();
+        }
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
-            ':id_cita' => $idCita,
-            ':fecha_factura' => $fecha,
-            ':total' => $total,
-            ':estado' => $estadoNormalizado,
-        ]);
+        try {
+            $cita = $this->pdo->prepare(
+                'SELECT estado FROM citas WHERE id_cita = :id_cita FOR UPDATE'
+            );
+            $cita->execute([':id_cita' => $idCita]);
+            $estadoCita = $cita->fetchColumn();
+            if ($estadoCita === false) {
+                throw new InvalidArgumentException('La cita seleccionada no existe.');
+            }
+            if (!in_array($estadoCita, ['Pendiente', 'Confirmada', 'Atendida'], true)) {
+                throw new InvalidArgumentException('Solo se pueden facturar citas Pendientes, Confirmadas o Atendidas.');
+            }
 
-        return (int) $this->pdo->lastInsertId();
+            $facturaExistente = $this->pdo->prepare(
+                "SELECT id_factura
+                 FROM facturas
+                 WHERE id_cita = :id_cita
+                   AND (estado IS NULL OR estado <> 'Anulada')
+                 LIMIT 1
+                 FOR UPDATE"
+            );
+            $facturaExistente->execute([':id_cita' => $idCita]);
+            if ($facturaExistente->fetchColumn() !== false) {
+                throw new RuntimeException('La cita ya tiene una factura activa.');
+            }
+
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO facturas (id_cita, fecha_factura, total, estado)
+                 VALUES (:id_cita, :fecha_factura, :total, :estado)'
+            );
+            $stmt->execute([
+                ':id_cita' => $idCita,
+                ':fecha_factura' => $fecha,
+                ':total' => $total,
+                ':estado' => 'Pendiente',
+            ]);
+
+            $idFactura = (int) $this->pdo->lastInsertId();
+            if ($transaccionPropia) {
+                $this->pdo->commit();
+            }
+
+            return $idFactura;
+        } catch (Throwable $error) {
+            if ($transaccionPropia && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
     }
 
     /**
@@ -167,11 +213,14 @@ class FacturaModel
         float $total,
         string $estado
     ): bool {
-        if ($total < 0) {
-            throw new InvalidArgumentException('El total de la factura no puede ser negativo.');
+        if ($total <= 0) {
+            throw new InvalidArgumentException('El total de la factura debe ser mayor que cero.');
         }
 
         $estadoNormalizado = self::normalizarEstado($estado);
+        if ($estadoNormalizado === 'Pagada') {
+            $this->validarPagosSuficientes($idFactura, $total);
+        }
 
         $sql = 'UPDATE facturas
                 SET id_cita = :id_cita,
@@ -197,6 +246,17 @@ class FacturaModel
     public function cambiarEstado(int $idFactura, string $estado): bool
     {
         $estadoNormalizado = self::normalizarEstado($estado);
+        if ($estadoNormalizado === 'Pagada') {
+            $factura = $this->pdo->prepare(
+                'SELECT total FROM facturas WHERE id_factura = :id_factura'
+            );
+            $factura->execute([':id_factura' => $idFactura]);
+            $total = $factura->fetchColumn();
+            if ($total === false) {
+                return false;
+            }
+            $this->validarPagosSuficientes($idFactura, (float) $total);
+        }
 
         $sql = 'UPDATE facturas
                 SET estado = :estado
@@ -209,6 +269,23 @@ class FacturaModel
         ]);
 
         return $stmt->rowCount() > 0;
+    }
+
+    private function validarPagosSuficientes(int $idFactura, float $totalFactura): void
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT COALESCE(SUM(monto), 0)
+             FROM pagos
+             WHERE id_factura = :id_factura'
+        );
+        $stmt->execute([':id_factura' => $idFactura]);
+        $totalPagado = (float) $stmt->fetchColumn();
+
+        if (round($totalPagado, 2) < round($totalFactura, 2)) {
+            throw new InvalidArgumentException(
+                'La factura solo puede marcarse como Pagada cuando los pagos registrados cubran el total.'
+            );
+        }
     }
 
     /**

@@ -11,7 +11,8 @@ document.addEventListener("click", async event => {
         const respuesta = await fetch("logout.php", {
             method: "POST",
             headers: {
-                "Accept": "application/json"
+                "Accept": "application/json",
+                "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || ""
             }
         });
         let resultado;

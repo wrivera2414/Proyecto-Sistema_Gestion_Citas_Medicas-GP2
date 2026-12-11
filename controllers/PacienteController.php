@@ -1,8 +1,25 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
 
 require_once __DIR__ . '/../config/database.php'; // ajusta según cómo instancies tu conexión PDO
+require_once __DIR__ . '/../config/api_security.php';
 require_once __DIR__ . '/../models/PacienteModel.php';
+
+$metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($metodo !== 'POST') {
+    header('Allow: POST');
+    http_response_code(405);
+    echo json_encode(['ok' => false, 'mensaje' => 'Método no permitido.']);
+    exit;
+}
+
+$errorAcceso = apiAccessError(['Administrador', 'Recepcionista'], true);
+if ($errorAcceso !== null) {
+    http_response_code($errorAcceso['status']);
+    echo json_encode(['ok' => false, 'mensaje' => $errorAcceso['message']]);
+    exit;
+}
 
 $rawInput = file_get_contents('php://input');
 $jsonInput = json_decode($rawInput, true);

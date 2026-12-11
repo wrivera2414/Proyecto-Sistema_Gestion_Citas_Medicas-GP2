@@ -1,7 +1,10 @@
 
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
+exigirRoles(['Administrador', 'Medico']);
 $paginaActual = basename($_SERVER['PHP_SELF']);
+$_SESSION['csrf_consultas'] ??= bin2hex(random_bytes(32));
+$tokenConsultas = $_SESSION['csrf_consultas'];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -190,7 +193,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                             <td colspan="6" class="text-center py-5">
                                 <i class="bi bi-clipboard2-heart fs-1 text-secondary"></i>
                                 <p class="mt-2 mb-0">
-                                    Todavía no hay consultas registradas.
+                                    Cargando consultas...
                                 </p>
                             </td>
                         </tr>
@@ -201,10 +204,11 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             </div>
 
+            <p id="mensajeConsultas" class="text-danger mt-3 mb-0" role="status"></p>
+
             <div class="demo-notice mt-4">
                 <i class="bi bi-info-circle"></i>
-                Los registros de esta versión son de demostración.
-                La conexión con MySQL se realizará posteriormente.
+                Las consultas se guardan en la base de datos.
             </div>
 
         </section>
@@ -246,7 +250,7 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
             </div>
 
-            <form id="formConsulta">
+            <form id="formConsulta" data-csrf="<?= htmlspecialchars($tokenConsultas, ENT_QUOTES, 'UTF-8') ?>">
 
                 <div class="modal-body">
 
@@ -258,13 +262,13 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
                                 ID de la cita *
                             </label>
 
-                            <input
-                                type="number"
+                            <select
                                 id="idCita"
-                                class="form-control"
-                                min="1"
-                                required
-                                placeholder="Ingrese el ID de la cita">
+                                class="form-select"
+                                required>
+                                <option value="">Cargando citas...</option>
+                            </select>
+                            <p id="errorCitas" class="text-danger mt-1 mb-0" role="alert"></p>
 
                         </div>
 
@@ -342,6 +346,8 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
                 </div>
 
+                <p id="errorConsulta" class="text-danger px-3 mb-0" role="alert"></p>
+
                 <div class="modal-footer">
 
                     <button
@@ -366,23 +372,181 @@ $paginaActual = basename($_SERVER['PHP_SELF']);
 
 </div>
 
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div
+        id="toastConfirmarEliminacionConsulta"
+        class="toast border-0 shadow"
+        data-bs-autohide="false"
+        role="alertdialog"
+        aria-live="assertive"
+        aria-atomic="true"
+        aria-labelledby="tituloConfirmarEliminacionConsulta"
+        aria-describedby="textoConfirmarEliminacionConsulta">
+        <div class="toast-header">
+            <i class="bi bi-exclamation-triangle text-danger me-2"></i>
+            <strong class="me-auto" id="tituloConfirmarEliminacionConsulta">Confirmar eliminación</strong>
+            <button
+                type="button"
+                id="cerrarConfirmacionEliminarConsulta"
+                class="btn-close"
+                aria-label="Cerrar">
+            </button>
+        </div>
+        <div class="toast-body">
+            <p id="textoConfirmarEliminacionConsulta" class="mb-3"></p>
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" id="cancelarEliminarConsulta" class="btn btn-sm btn-light">
+                    Cancelar
+                </button>
+                <button type="button" id="confirmarEliminarConsulta" class="btn btn-sm btn-danger">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div
+        id="toastResultadoConsulta"
+        class="toast align-items-center text-bg-success border-0 mt-2"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="mensajeToastConsulta"></div>
+            <button
+                type="button"
+                class="btn-close btn-close-white me-2 m-auto"
+                data-bs-dismiss="toast"
+                aria-label="Cerrar">
+            </button>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
 
 let consultas = [];
 let consultaEditando = null;
+let consultaPendienteEliminar = null;
 
 const formulario = document.getElementById("formConsulta");
 const tabla = document.getElementById("tablaConsultas");
 const buscador = document.getElementById("buscarConsulta");
 const filtroFecha = document.getElementById("filtroFecha");
+const selectorCita = document.getElementById("idCita");
+const errorCitas = document.getElementById("errorCitas");
+const errorConsulta = document.getElementById("errorConsulta");
+const mensajeConsultas = document.getElementById("mensajeConsultas");
+const botonGuardarConsulta = formulario.querySelector("button[type=submit]");
+const toastConfirmarEliminacion = document.getElementById("toastConfirmarEliminacionConsulta");
+const toastResultadoConsulta = document.getElementById("toastResultadoConsulta");
+const botonConfirmarEliminar = document.getElementById("confirmarEliminarConsulta");
+const botonCancelarEliminar = document.getElementById("cancelarEliminarConsulta");
+const botonCerrarConfirmacionEliminar = document.getElementById("cerrarConfirmacionEliminarConsulta");
+
+function mostrarToastConsulta(mensaje, exito = true) {
+    document.getElementById("mensajeToastConsulta").textContent = mensaje;
+    toastResultadoConsulta.classList.remove("text-bg-success", "text-bg-danger");
+    toastResultadoConsulta.classList.add(exito ? "text-bg-success" : "text-bg-danger");
+    bootstrap.Toast.getOrCreateInstance(toastResultadoConsulta, {delay: 3500}).show();
+}
+
+async function consultarConsultas(accion, datos = null) {
+    const parametros = new URLSearchParams({api: "consultas"});
+    if (!datos) {
+        parametros.set("accion", accion);
+    }
+
+    const respuesta = await fetch("index.php?" + parametros, datos ? {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": formulario.dataset.csrf
+        },
+        body: JSON.stringify({...datos, accion})
+    } : undefined);
+    if (respuesta.status === 401) {
+        window.location.href = "login.php";
+        throw new Error("Iniciá sesión para continuar.");
+    }
+
+    const resultado = await respuesta.json();
+    if (!respuesta.ok || !resultado.success) {
+        throw new Error(resultado.message || "No se pudo procesar la consulta.");
+    }
+    return resultado.data;
+}
+
+async function cargarConsultas() {
+    try {
+        const datos = await consultarConsultas("listar");
+        consultas = datos.map(consulta => ({
+            id: Number(consulta.id_consulta),
+            idCita: Number(consulta.id_cita),
+            fecha: consulta.fecha_consulta,
+            motivo: consulta.motivo || "",
+            diagnostico: consulta.diagnostico || "",
+            tratamiento: consulta.tratamiento || "",
+            observaciones: consulta.observaciones || ""
+        }));
+        mensajeConsultas.textContent = "";
+        mostrarConsultas();
+    } catch (error) {
+        tabla.replaceChildren();
+        const fila = tabla.insertRow();
+        const celda = fila.insertCell();
+        celda.colSpan = 6;
+        celda.className = "text-center py-5";
+        celda.textContent = "No se pudieron cargar las consultas.";
+        mensajeConsultas.textContent = error.message;
+    }
+}
+
+async function cargarCitasDisponibles() {
+    try {
+        const respuesta = await fetch("index.php?api=citas&accion=opciones");
+        if (respuesta.status === 401) {
+            window.location.href = "login.php";
+            return;
+        }
+
+        const resultado = await respuesta.json();
+        if (!respuesta.ok || !resultado.success) {
+            throw new Error(resultado.message || "No se pudieron cargar las citas.");
+        }
+
+        selectorCita.replaceChildren(new Option("Seleccione una cita", ""));
+        for (const cita of resultado.data) {
+            const opcion = new Option(
+                `#${cita.id_cita} · ${cita.fecha} · ${cita.paciente} · ${cita.medico} (${cita.estado})`,
+                cita.id_cita
+            );
+            opcion.dataset.motivo = cita.motivo || "";
+            selectorCita.add(opcion);
+        }
+        if (resultado.data.length === 0) {
+            selectorCita.options[0].textContent = "No hay citas atendidas";
+        }
+    } catch (error) {
+        selectorCita.replaceChildren(new Option("No se pudieron cargar las citas", ""));
+        errorCitas.textContent = error.message;
+    }
+}
+
+selectorCita.addEventListener("change", function() {
+    document.getElementById("motivo").value =
+        selectorCita.selectedOptions[0]?.dataset.motivo || "";
+});
 
 function nuevaConsulta() {
 
     consultaEditando = null;
 
     formulario.reset();
+    errorCitas.textContent = "";
+    errorConsulta.textContent = "";
 
     document.getElementById("tituloModalConsulta").textContent =
         "Registrar consulta";
@@ -392,9 +556,10 @@ function nuevaConsulta() {
 
 }
 
-formulario.addEventListener("submit", function(evento) {
+formulario.addEventListener("submit", async function(evento) {
 
     evento.preventDefault();
+    errorConsulta.textContent = "";
 
     if (!formulario.checkValidity()) {
         formulario.reportValidity();
@@ -422,45 +587,29 @@ formulario.addEventListener("submit", function(evento) {
         return;
     }
 
-    const consulta = {
+    botonGuardarConsulta.disabled = true;
+    try {
+        await consultarConsultas(consultaEditando ? "editar" : "crear", {
+            id_consulta: consultaEditando,
+            id_cita: idCita,
+            fecha,
+            motivo: document.getElementById("motivo").value.trim(),
+            diagnostico: document.getElementById("diagnostico").value.trim(),
+            tratamiento: document.getElementById("tratamiento").value.trim(),
+            observaciones: document.getElementById("observaciones").value.trim()
+        });
 
-        id: consultaEditando || Date.now(),
-
-        idCita: idCita,
-
-        fecha: fecha,
-
-        motivo: document.getElementById("motivo").value.trim(),
-
-        diagnostico: document.getElementById("diagnostico").value.trim(),
-
-        tratamiento: document.getElementById("tratamiento").value.trim(),
-
-        observaciones: document.getElementById("observaciones").value.trim()
-
-    };
-
-    if (consultaEditando) {
-
-        consultas = consultas.map(c =>
-            c.id === consultaEditando ? consulta : c
-        );
-
-    } else {
-
-        consultas.push(consulta);
-
+        formulario.reset();
+        consultaEditando = null;
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById("modalConsulta")
+        ).hide();
+        await cargarConsultas();
+    } catch (error) {
+        errorConsulta.textContent = error.message;
+    } finally {
+        botonGuardarConsulta.disabled = false;
     }
-
-    formulario.reset();
-
-    consultaEditando = null;
-
-    bootstrap.Modal.getOrCreateInstance(
-        document.getElementById("modalConsulta")
-    ).hide();
-
-    mostrarConsultas();
 
 });
 
@@ -590,19 +739,53 @@ function editarConsulta(id) {
 
 function eliminarConsulta(id) {
 
-    if (!confirm("¿Deseas eliminar este registro de consulta?")) return;
-
-    consultas = consultas.filter(c => c.id !== id);
-
-    mostrarConsultas();
-
+    const consulta = consultas.find(c => c.id === id);
+    consultaPendienteEliminar = id;
+    document.getElementById("textoConfirmarEliminacionConsulta").textContent =
+        `¿Deseas eliminar la consulta de la cita #${consulta?.idCita ?? ""}?`;
+    bootstrap.Toast.getOrCreateInstance(
+        toastConfirmarEliminacion,
+        {autohide: false}
+    ).show();
 }
+
+function cancelarEliminacionConsulta() {
+    consultaPendienteEliminar = null;
+    bootstrap.Toast.getOrCreateInstance(toastConfirmarEliminacion).hide();
+}
+
+botonCancelarEliminar.addEventListener("click", cancelarEliminacionConsulta);
+botonCerrarConfirmacionEliminar.addEventListener("click", cancelarEliminacionConsulta);
+
+botonConfirmarEliminar.addEventListener("click", async function() {
+    if (consultaPendienteEliminar === null) return;
+
+    const id = consultaPendienteEliminar;
+    botonConfirmarEliminar.disabled = true;
+    botonCancelarEliminar.disabled = true;
+    botonCerrarConfirmacionEliminar.disabled = true;
+    try {
+        await consultarConsultas("eliminar", {id_consulta: id});
+        cancelarEliminacionConsulta();
+        await cargarConsultas();
+        mostrarToastConsulta("Consulta eliminada correctamente.");
+    } catch (error) {
+        cancelarEliminacionConsulta();
+        mostrarToastConsulta(error.message, false);
+    } finally {
+        botonConfirmarEliminar.disabled = false;
+        botonCancelarEliminar.disabled = false;
+        botonCerrarConfirmacionEliminar.disabled = false;
+    }
+
+});
 
 buscador.addEventListener("input", mostrarConsultas);
 
 filtroFecha.addEventListener("change", mostrarConsultas);
 
-mostrarConsultas();
+cargarCitasDisponibles();
+cargarConsultas();
 
 </script>
 

@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__) . '/views/sesion.php';
+exigirRoles(['Administrador', 'Recepcionista']);
 require_once dirname(__DIR__) . '/models/PacienteModel.php';
 
 $pacientes = [];
@@ -20,7 +21,8 @@ try {
     $pacienteModel = new PacienteModel();
     $pacientes = $pacienteModel->obtenerTodos();
 } catch (Throwable $e) {
-    $errorDb = $e->getMessage();
+    error_log('No se pudieron cargar los pacientes: ' . $e->getMessage());
+    $errorDb = 'No se pudieron cargar los pacientes. Inténtalo nuevamente más tarde.';
 }
 
 function normalizarSexo(?string $sexo): array
@@ -50,12 +52,13 @@ function formatearFecha(?string $fecha): string
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>MediCitas | Gestión de pacientes</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <script src="js/tema.js?v=20261207-electric"></script>
-    <link rel="stylesheet" href="css/estilos.css?v=20261207-electric">
+    <link rel="stylesheet" href="css/estilos.css?v=20261210-font-size">
 </head>
 <body>
 
@@ -156,7 +159,7 @@ function formatearFecha(?string $fecha): string
 
     </aside>
 
-    <main class="main-content">
+    <main class="main-content directory-view">
 
         <header class="topbar">
             <div>

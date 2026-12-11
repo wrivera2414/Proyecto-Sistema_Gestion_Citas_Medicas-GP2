@@ -54,9 +54,6 @@ function setJsonHeaders(int $statusCode = 200): void
     header('Content-Type: ' . JSON_CONTENT_TYPE);
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
-    header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
   }
 }
 
@@ -70,4 +67,32 @@ function jsonResponse(array $data, int $statusCode = 200): never
   setJsonHeaders($statusCode);
   echo json_encode($data, JSON_ENCODE_FLAGS | JSON_THROW_ON_ERROR);
   exit;
+}
+
+/**
+ * Valida y normaliza una fecha ISO opcional (YYYY-MM-DD).
+ */
+function parseOptionalIsoDate(mixed $value, string $field): ?string
+{
+  if ($value === null || (is_string($value) && trim($value) === '')) {
+    return null;
+  }
+
+  if (!is_string($value)) {
+    throw new InvalidArgumentException("El campo '{$field}' debe ser una fecha válida en formato YYYY-MM-DD.");
+  }
+
+  $value = trim($value);
+  $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+  $errors = DateTimeImmutable::getLastErrors();
+
+  if (
+    $date === false
+    || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+    || $date->format('Y-m-d') !== $value
+  ) {
+    throw new InvalidArgumentException("El campo '{$field}' debe ser una fecha válida en formato YYYY-MM-DD.");
+  }
+
+  return $date->format('Y-m-d');
 }

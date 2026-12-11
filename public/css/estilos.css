@@ -423,6 +423,16 @@ body {
     color: #b87919;
 }
 
+.status.completed {
+    background: #e5f6ed;
+    color: #16855d;
+}
+
+.status.cancelled {
+    background: #fde8ec;
+    color: #b6384d;
+}
+
 .demo-notice {
     font-size: 10px;
     color: #9aa5b1;
@@ -1205,6 +1215,16 @@ body {
     color: #ffe08c;
 }
 
+:root[data-bs-theme="dark"] .status.completed {
+    background: #123c3b;
+    color: #7dffd0;
+}
+
+:root[data-bs-theme="dark"] .status.cancelled {
+    background: #4a2632;
+    color: #ffabb7;
+}
+
 :root[data-bs-theme="dark"] .status.confirmed,
 :root[data-bs-theme="dark"] .status-confirmada,
 :root[data-bs-theme="dark"] .status-atendida,
@@ -1263,4 +1283,214 @@ body {
 :root[data-bs-theme="dark"] .specialty-status.is-inactive {
     background-color: #34414a;
     color: #c1cbd1;
+}
+
+.main-content.directory-view {
+    font-size: 1.05rem;
+}
+
+.directory-view .topbar h5 {
+    font-size: 20px;
+}
+
+.directory-view .topbar p {
+    font-size: 13px;
+}
+
+.directory-view .section-heading h5 {
+    font-size: 17px;
+}
+
+.directory-view .section-heading p {
+    font-size: 12px;
+}
+
+.directory-view .appointments-table thead th {
+    font-size: 11px;
+}
+
+.directory-view .appointments-table tbody td {
+    font-size: 12px;
+}
+
+.directory-view .medicos-table tbody td {
+    font-size: 13px;
+}
+
+.directory-view .form-control,
+.directory-view .form-select {
+    font-size: 1.05rem;
+}
+
+.directory-view .btn-primary-custom {
+    font-size: 12px;
+}
+
+.directory-view .status {
+    font-size: 10px;
+}
+
+@media (max-width: 700px) {
+    .directory-view .topbar h5 {
+        font-size: 17px;
+    }
+
+    .directory-view .btn-primary-custom {
+        font-size: 11px;
+    }
+}
+
+.dashboard-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 28px;
+}
+
+.dashboard-chart-card {
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: var(--text);
+}
+
+.dashboard-chart-card:last-child {
+    grid-column: 1 / -1;
+}
+
+.dashboard-chart-card h5 {
+    margin-bottom: 5px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.dashboard-chart-card > p {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.dashboard-chart-canvas {
+    position: relative;
+    width: 100%;
+    height: 270px;
+}
+
+.dashboard-chart-empty {
+    display: grid;
+    min-height: 200px;
+    height: 100%;
+    margin: 0;
+    place-items: center;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.appointment-calendar-section {
+    padding: 24px;
+}
+
+#calendarioCitas {
+    --fc-border-color: var(--border);
+    --fc-page-bg-color: var(--surface);
+    --fc-neutral-bg-color: rgba(132, 146, 166, 0.08);
+    --fc-today-bg-color: rgba(8, 139, 108, 0.08);
+    color: var(--text);
+}
+
+#calendarioCitas .fc-toolbar-title {
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+
+#calendarioCitas .fc-button-primary {
+    border-color: var(--primary);
+    background: var(--primary);
+}
+
+#calendarioCitas .fc-button-primary:hover,
+#calendarioCitas .fc-button-primary:focus {
+    border-color: var(--primary-dark);
+    background: var(--primary-dark);
+}
+
+#calendarioCitas .fc-button-primary:disabled {
+    border-color: var(--muted);
+    background: var(--muted);
+}
+
+#calendarioCitas .fc-col-header-cell-cushion,
+#calendarioCitas .fc-timegrid-slot-label-cushion {
+    color: var(--text);
+    text-decoration: none;
+}
+
+#calendarioCitas .fc-event {
+    border-radius: 8px;
+    padding: 3px 4px;
+}
+
+.appointment-calendar-event {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.25;
+}
+
+.appointment-calendar-event span,
+.appointment-calendar-event strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.appointment-calendar-event-time {
+    font-size: 10px;
+    font-weight: 700;
+}
+
+@media (max-width: 700px) {
+    .dashboard-chart-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-chart-card:last-child {
+        grid-column: auto;
+    }
+
+    .dashboard-chart-card {
+        padding: 16px;
+    }
+
+    .dashboard-chart-canvas {
+        height: 240px;
+    }
+
+    .appointment-calendar-section {
+        padding: 12px;
+    }
+
+    #calendarioCitas .fc-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    #calendarioCitas .fc-toolbar-chunk {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    #calendarioCitas .fc-toolbar-title {
+        font-size: 16px;
+    }
 }

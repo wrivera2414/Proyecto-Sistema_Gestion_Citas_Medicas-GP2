@@ -2,10 +2,29 @@
 
 declare(strict_types=1);
 
+header('Cache-Control: no-store');
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$_SESSION['csrf_login'] ??= bin2hex(random_bytes(32));
+
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($metodo === 'POST') {
     header('Content-Type: application/json; charset=UTF-8');
+
+    $token = $_SESSION['csrf_login'] ?? null;
+    $tokenEnviado = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    if (!is_string($token) || $token === '' || !is_string($tokenEnviado)
+        || !hash_equals($token, $tokenEnviado)) {
+        http_response_code(403);
+        echo json_encode([
+            'error' => true,
+            'mensaje' => 'La sesión de seguridad venció. Recarga la página e inténtalo nuevamente.',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 
     $datos = json_decode((string) file_get_contents('php://input'), true);
 
@@ -52,6 +71,7 @@ $mensaje = '';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf_login'], ENT_QUOTES, 'UTF-8') ?>">
     <title>MediCitas | Iniciar sesión</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -657,7 +677,8 @@ formulario.addEventListener("submit", async function(evento) {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "Accept": "application/json"
+                "Accept": "application/json",
+                "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || ""
             },
             body: JSON.stringify({
                 correo: nombreUsuario,

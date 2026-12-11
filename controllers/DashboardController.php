@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/config/config.php';
+require_once dirname(__DIR__) . '/config/api_security.php';
 require_once dirname(__DIR__) . '/models/DashboardModel.php';
 
 /**
@@ -22,6 +23,16 @@ class DashboardController
      */
     public function handleRequest(): never
     {
+        $errorAcceso = apiAccessError(['Administrador']);
+        if ($errorAcceso !== null) {
+            jsonResponse([
+                'success' => false,
+                'message' => $errorAcceso['message'],
+                'ok' => false,
+                'mensaje' => $errorAcceso['message'],
+            ], $errorAcceso['status']);
+        }
+
         $method = resolveApiMethod(['GET', 'POST']);
 
         try {
@@ -33,7 +44,11 @@ class DashboardController
         } catch (InvalidArgumentException $e) {
             apiError($e->getMessage(), 400);
         } catch (Throwable $e) {
-            apiError('Error interno del servidor: ' . $e->getMessage(), 500);
+            error_log('Error inesperado en DashboardController: ' . $e->getMessage());
+            jsonResponse([
+                'success' => false,
+                'message' => 'Ocurrió un error interno al procesar la solicitud.',
+            ], 500);
         }
     }
 

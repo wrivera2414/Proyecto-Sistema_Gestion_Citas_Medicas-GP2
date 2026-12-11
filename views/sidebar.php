@@ -20,42 +20,65 @@
                 <span>Dashboard</span>
             </a>
 
-            <a href="pacientes.php"
-               class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
-                <i class="bi bi-people"></i>
-                <span>Pacientes</span>
-            </a>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Recepcionista'], true)): ?>
+                <a href="pacientes.php"
+                   class="menu-link <?= $paginaActual === 'pacientes.php' ? 'active' : '' ?>">
+                    <i class="bi bi-people"></i>
+                    <span>Pacientes</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="medicos.php"
-               class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
-                <i class="bi bi-person-badge"></i>
-                <span>Médicos</span>
-            </a>
+            <?php if ($rolCodigo === 'Administrador'): ?>
+                <a href="medicos.php"
+                   class="menu-link <?= $paginaActual === 'medicos.php' ? 'active' : '' ?>">
+                    <i class="bi bi-person-badge"></i>
+                    <span>Médicos</span>
+                </a>
 
-            <a href="especialidades.php"
-               class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-pulse"></i>
-                <span>Especialidades</span>
-            </a>
+                <a href="especialidades.php"
+                   class="menu-link <?= $paginaActual === 'especialidades.php' ? 'active' : '' ?>">
+                    <i class="bi bi-clipboard2-pulse"></i>
+                    <span>Especialidades</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="consultas.php"
-               class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
-                <i class="bi bi-clipboard2-heart"></i>
-                <span>Consultas</span>
-            </a>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Medico'], true)): ?>
+                <a href="horarios.php"
+                   class="menu-link <?= $paginaActual === 'horarios.php' ? 'active' : '' ?>">
+                    <i class="bi bi-clock-history"></i>
+                    <span>Horarios médicos</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="citas.php"
-               class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
-                <i class="bi bi-calendar2-check"></i>
-                <span>Citas médicas</span>
-            </a>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Medico'], true)): ?>
+                <a href="consultas.php"
+                   class="menu-link <?= $paginaActual === 'consultas.php' ? 'active' : '' ?>">
+                    <i class="bi bi-clipboard2-heart"></i>
+                    <span>Consultas</span>
+                </a>
+            <?php endif; ?>
 
-            <a href="facturacion.php"
-               class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
-                <i class="bi bi-receipt"></i>
-                <span>Facturación</span>
-            </a>
-            <?php if ($rolUsuario === 'Administrador'): ?>
+            <?php if (in_array($rolCodigo, ['Administrador', 'Recepcionista', 'Medico'], true)): ?>
+                <a href="citas.php"
+                   class="menu-link <?= $paginaActual === 'citas.php' ? 'active' : '' ?>">
+                    <i class="bi bi-calendar2-check"></i>
+                    <span>Citas médicas</span>
+                </a>
+                <a href="calendario.php"
+                   class="menu-link <?= $paginaActual === 'calendario.php' ? 'active' : '' ?>">
+                    <i class="bi bi-calendar-week"></i>
+                    <span>Calendario</span>
+                </a>
+            <?php endif; ?>
+
+            <?php if ($rolCodigo === 'Administrador'): ?>
+                <a href="facturacion.php"
+                   class="menu-link <?= $paginaActual === 'facturacion.php' ? 'active' : '' ?>">
+                    <i class="bi bi-receipt"></i>
+                    <span>Facturación</span>
+                </a>
+            <?php endif; ?>
+            <?php if ($rolCodigo === 'Administrador'): ?>
              <a href="usuarios.php"
                  class="menu-link <?= $paginaActual === 'usuarios.php' ? 'active' : '' ?>">
                     <i class="bi bi-person-gear"></i>
